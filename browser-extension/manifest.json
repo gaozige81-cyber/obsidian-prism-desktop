@@ -33,7 +33,6 @@
         "vendor/ripple-core.js",
         "vendor/prism-rim-canvas.js",
         "vendor/motion-engine.js",
-        "vendor/animated-icons.js",
         "vendor/vial-core.js",
         "vendor/dual-mascot-rig.js",
         "vendor/smooth-caret.js",

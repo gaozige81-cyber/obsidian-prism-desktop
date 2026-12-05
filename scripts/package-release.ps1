@@ -84,11 +84,22 @@ try {
     if (Test-Path $LaunchBatPath) {
         Copy-Item $LaunchBatPath $StageDesktop -Force
     }
-    Copy-Item (Join-Path $ResolvedDllDir "Microsoft.Web.WebView2.Core.dll") $StageDesktop -Force
+    Copy-Item (Join-Path $DesktopRoot "Microsoft.Web.WebView2.Core.dll") $StageDesktop -Force -ErrorAction SilentlyContinue
+    if (-not (Test-Path (Join-Path $StageDesktop "Microsoft.Web.WebView2.Core.dll"))) {
+        Copy-Item (Join-Path $ResolvedDllDir "Microsoft.Web.WebView2.Core.dll") $StageDesktop -Force
+    }
     Copy-Item (Join-Path $ResolvedDllDir "Microsoft.Web.WebView2.WinForms.dll") $StageDesktop -Force
     Copy-Item (Join-Path $ResolvedDllDir "WebView2Loader.dll") $StageDesktop -Force
 
-    Copy-Item (Join-Path $DesktopRoot "src") (Join-Path $StageDesktop "src") -Recurse -Force
+    # 仅打包运行时需要的透明叠层前端页面与脚本，不把 C# 源码打入分发包以瘦身
+    $StageDesktopSrc = Join-Path $StageDesktop "src"
+    New-Item -ItemType Directory -Force -Path $StageDesktopSrc | Out-Null
+    foreach ($rf in @("desktop-backdrop.html", "desktop-backdrop.js", "global-overlay.html", "global-client.js")) {
+        $srcFile = Join-Path $DesktopRoot "src\$rf"
+        if (Test-Path $srcFile) {
+            Copy-Item $srcFile $StageDesktopSrc -Force
+        }
+    }
     Copy-Item (Join-Path $DesktopRoot "vendor") (Join-Path $StageDesktop "vendor") -Recurse -Force
     Copy-Item (Join-Path $DesktopRoot "assets") (Join-Path $StageDesktop "assets") -Recurse -Force
     New-Item -ItemType Directory -Force -Path (Join-Path $StageDesktop "scripts") | Out-Null

@@ -354,6 +354,7 @@ namespace ObsidianPrismGlobal
         [DllImport("kernel32.dll", SetLastError = true)]
         private static extern bool GetSystemTimes(out FILETIME lpIdleTime, out FILETIME lpKernelTime, out FILETIME lpUserTime);
 
+        private readonly uint _selfPid;
         private readonly string _baseDir;
         private readonly string _stateDir;
         private readonly string _userDataDir;
@@ -397,6 +398,21 @@ namespace ObsidianPrismGlobal
         private bool _suspendedFullscreen = false;
         private bool _modalDialogOpen = false;
         private long _revealVersionTicks = DateTime.UtcNow.Ticks;
+
+        private bool _lastBackdropMaximizedCover = false;
+        private int _windowPollTick = 0;
+        private IntPtr _prevTickFgHwnd = IntPtr.Zero;
+        private bool _cachedIsShellWindow = true;
+        private bool _cachedHasBox = false;
+        private bool _cachedMaximized = false;
+        private bool _cachedFullscreen = false;
+        private int _cachedRelX = 0;
+        private int _cachedRelY = 0;
+        private int _cachedRelW = 0;
+        private int _cachedRelH = 0;
+        private string _cachedProcName = "desktop";
+        private string _cachedTitle = "Windows 桌面";
+        private bool _cachedCursorOnDesktop = false;
 
         // 上一个真实外部前台窗口句柄（操作自身控制中心时保持记忆）
         private IntPtr _lastRealFgHwnd = IntPtr.Zero;
@@ -453,6 +469,7 @@ namespace ObsidianPrismGlobal
 
         public GlobalOverlayForm(string baseDir, string dataRoot)
         {
+            _selfPid = (uint)Process.GetCurrentProcess().Id;
             _baseDir = baseDir;
             string effectiveDataRoot = string.IsNullOrEmpty(dataRoot) ? baseDir : dataRoot;
             _stateDir = Path.Combine(effectiveDataRoot, "state");
@@ -613,9 +630,9 @@ namespace ObsidianPrismGlobal
             _trayIcon.Visible = true;
             UpdateTrayMenuState();
 
-            // 10ms 高频追踪前台窗口、鼠标穿透与全局波纹事件
+            // 60Hz 同步追踪前台窗口、鼠标穿透与全局波纹事件（兼顾跟手度与低 CPU 占用）
             _syncTimer = new System.Windows.Forms.Timer();
-            _syncTimer.Interval = 10;
+            _syncTimer.Interval = 16;
             _syncTimer.Tick += OnSyncTick;
 
             // 启动 UI Automation 后台线程（MTA），无阻塞探测宠物下方的原生应用按钮/输入框
@@ -990,6 +1007,7 @@ namespace ObsidianPrismGlobal
             payload["suspendedFullscreen"] = _suspendedFullscreen;
             payload["desktopUnderIcons"] = _hostCfg.desktopUnderIcons;
             payload["desktopRule"] = ResolveRuleForProcess("desktop");
+            payload["maximizedCover"] = _lastBackdropMaximizedCover;
             payload["revealWallpaperUrl"] = ResolveRevealWallpaperUrl();
             _backdropForm.SendMessageToWeb(_json.Serialize(payload));
         }
@@ -1735,7 +1753,7 @@ namespace ObsidianPrismGlobal
 
         private void PushTelemetryIfDue(long nowTicks)
         {
-            if (!_webReady || Math.Abs(nowTicks - _lastTelemetryTicks) < 1400) return;
+            if (!_webReady || Math.Abs(nowTicks - _lastTelemetryTicks) < 2500) return;
             _lastTelemetryTicks = nowTicks;
 
             int memPct = 45;
@@ -1811,7 +1829,7 @@ namespace ObsidianPrismGlobal
             {
                 uint fgPid;
                 GetWindowThreadProcessId(fgHwnd, out fgPid);
-                if (fgPid != 0 && fgPid != (uint)Process.GetCurrentProcess().Id)
+                if (fgPid != 0 && fgPid != _selfPid)
                 {
                     string fgProc = GetProcessNameCached(fgPid);
                     string fgCls = SafeGetClassName(fgHwnd);
@@ -1828,66 +1846,99 @@ namespace ObsidianPrismGlobal
                 ? _lastRealFgHwnd
                 : IntPtr.Zero;
 
-            string procName = "desktop";
-            string title = "Windows 桌面";
-            string className = "";
-            bool hasBox = false;
-            bool maximized = false;
-            bool fullscreen = false;
-            int relX = 0, relY = 0, relW = 0, relH = 0;
+            bool lButtonNow = (GetAsyncKeyState(VK_LBUTTON) & 0x8000) != 0;
+            bool needWindowSample = (trackHwnd != _prevTickFgHwnd) || lButtonNow || ((_windowPollTick++ % 3) == 0);
+            _prevTickFgHwnd = trackHwnd;
 
-            if (trackHwnd != IntPtr.Zero)
+            string procName = _cachedProcName;
+            string title = _cachedTitle;
+            bool isShellWindow = _cachedIsShellWindow;
+            bool hasBox = _cachedHasBox;
+            bool maximized = _cachedMaximized;
+            bool fullscreen = _cachedFullscreen;
+            int relX = _cachedRelX, relY = _cachedRelY, relW = _cachedRelW, relH = _cachedRelH;
+
+            if (needWindowSample)
             {
-                uint pid;
-                GetWindowThreadProcessId(trackHwnd, out pid);
-                procName = GetProcessNameCached(pid);
-                if (string.IsNullOrEmpty(procName)) procName = "unknown";
-                className = SafeGetClassName(trackHwnd);
-                title = SafeGetWindowText(trackHwnd);
+                procName = "desktop";
+                title = "Windows 桌面";
+                isShellWindow = true;
+                hasBox = false;
+                maximized = false;
+                fullscreen = false;
+                relX = 0; relY = 0; relW = 0; relH = 0;
 
-                bool isShellWindow = SHELL_WINDOW_CLASSES.Contains(className)
-                    || (SHELL_PROCESSES.Contains(procName) && !string.Equals(procName, "explorer", StringComparison.OrdinalIgnoreCase))
-                    || (string.Equals(procName, "explorer", StringComparison.OrdinalIgnoreCase) && string.IsNullOrEmpty(title));
-
-                RECT wr;
-                if (GetAccurateWindowRect(trackHwnd, out wr))
+                if (trackHwnd != IntPtr.Zero)
                 {
-                    int w = wr.Right - wr.Left;
-                    int h = wr.Bottom - wr.Top;
-                    fullscreen = IsFullscreenApp(trackHwnd, wr, isShellWindow);
+                    uint pid;
+                    GetWindowThreadProcessId(trackHwnd, out pid);
+                    procName = GetProcessNameCached(pid);
+                    if (string.IsNullOrEmpty(procName)) procName = "unknown";
+                    string className = SafeGetClassName(trackHwnd);
+                    title = SafeGetWindowText(trackHwnd);
 
-                    if (!isShellWindow && w >= 180 && h >= 120)
+                    isShellWindow = SHELL_WINDOW_CLASSES.Contains(className)
+                        || (SHELL_PROCESSES.Contains(procName) && !string.Equals(procName, "explorer", StringComparison.OrdinalIgnoreCase))
+                        || (string.Equals(procName, "explorer", StringComparison.OrdinalIgnoreCase) && string.IsNullOrEmpty(title));
+
+                    RECT wr;
+                    if (GetAccurateWindowRect(trackHwnd, out wr))
                     {
-                        // 仅当活动窗口位于主工作区内时绘制贴边棱镜边框
-                        Rectangle mon = Screen.PrimaryScreen.Bounds;
-                        bool onPrimary = wr.Right > mon.Left + 40 && wr.Left < mon.Right - 40 && wr.Bottom > mon.Top + 40 && wr.Top < mon.Bottom - 20;
-                        if (onPrimary)
+                        int w = wr.Right - wr.Left;
+                        int h = wr.Bottom - wr.Top;
+                        fullscreen = IsFullscreenApp(trackHwnd, wr, isShellWindow);
+
+                        if (!isShellWindow && w >= 180 && h >= 120)
                         {
-                            hasBox = true;
-                            maximized = IsZoomed(trackHwnd);
-                            relX = wr.Left - overlayBounds.X;
-                            relY = wr.Top - overlayBounds.Y;
-                            relW = w;
-                            relH = h;
+                            // 仅当活动窗口位于主工作区内时绘制贴边棱镜边框
+                            Rectangle mon = Screen.PrimaryScreen.Bounds;
+                            bool onPrimary = wr.Right > mon.Left + 40 && wr.Left < mon.Right - 40 && wr.Bottom > mon.Top + 40 && wr.Top < mon.Bottom - 20;
+                            if (onPrimary)
+                            {
+                                hasBox = true;
+                                maximized = IsZoomed(trackHwnd);
+                                relX = wr.Left - overlayBounds.X;
+                                relY = wr.Top - overlayBounds.Y;
+                                relW = w;
+                                relH = h;
+                            }
                         }
                     }
-                }
 
-                // 处理实验性当前窗口柔透
-                string ruleNow = ResolveRuleForProcess(procName);
-                bool allowGlassHere = _hostCfg.glassEnabled && !_hostCfg.paused && !fullscreen && !isShellWindow && hasBox && ruleNow == "full";
-                if (allowGlassHere)
-                {
-                    ApplyWindowTranslucency(trackHwnd, _hostCfg.glassOpacity);
+                    // 处理实验性当前窗口柔透
+                    string ruleNow = ResolveRuleForProcess(procName);
+                    bool allowGlassHere = _hostCfg.glassEnabled && !_hostCfg.paused && !fullscreen && !isShellWindow && hasBox && ruleNow == "full";
+                    if (allowGlassHere)
+                    {
+                        ApplyWindowTranslucency(trackHwnd, _hostCfg.glassOpacity);
+                    }
+                    else if (_glassTargetHwnd != IntPtr.Zero)
+                    {
+                        RestoreAllWindowTranslucency();
+                    }
                 }
                 else if (_glassTargetHwnd != IntPtr.Zero)
                 {
                     RestoreAllWindowTranslucency();
                 }
+
+                _cachedProcName = procName;
+                _cachedTitle = title;
+                _cachedIsShellWindow = isShellWindow;
+                _cachedHasBox = hasBox;
+                _cachedMaximized = maximized;
+                _cachedFullscreen = fullscreen;
+                _cachedRelX = relX;
+                _cachedRelY = relY;
+                _cachedRelW = relW;
+                _cachedRelH = relH;
             }
-            else if (_glassTargetHwnd != IntPtr.Zero)
+
+            bool maximizedCover = hasBox && maximized && !fullscreen;
+            if (maximizedCover != _lastBackdropMaximizedCover)
             {
-                RestoreAllWindowTranslucency();
+                _lastBackdropMaximizedCover = maximizedCover;
+                SyncHostStateToBackdrop();
             }
 
             bool nextSuspendFs = _hostCfg.autoHideFullscreen && fullscreen;
@@ -2098,10 +2149,18 @@ namespace ObsidianPrismGlobal
                 bool wantInteractive = (hitNonPet || dragging || (hitPet && petAllowed));
                 SetMousePassThrough(!wantInteractive, drawerOpen);
 
-                // 当启用桌面下置模式且指针不在交互热区/输入法上方时，精准判定鼠标是否处于桌面图标或空白区
+                // 当启用桌面下置模式且指针不在交互热区/输入法上方时，仅在指针移动、点击或窗口切换时重判是否位于桌面
                 if (backdropActive && inside && _passThroughActive && !_lastPointOnIme && !_hostCfg.paused && !_suspendedFullscreen)
                 {
-                    cursorOnDesktop = IsPointOverDesktop(pt);
+                    if (cursorMoved || justLClick || justRClick || procChanged)
+                    {
+                        _cachedCursorOnDesktop = IsPointOverDesktop(pt);
+                    }
+                    cursorOnDesktop = _cachedCursorOnDesktop;
+                }
+                else
+                {
+                    _cachedCursorOnDesktop = false;
                 }
 
                 if (backdropActive && _prevCursorOnDesktop && !cursorOnDesktop)
@@ -2216,7 +2275,7 @@ namespace ObsidianPrismGlobal
         /// </summary>
         private IntPtr FindUnderlyingWindowAt(POINT pt)
         {
-            uint selfPid = (uint)Process.GetCurrentProcess().Id;
+            uint selfPid = _selfPid;
             IntPtr backdropHandle = (_backdropForm != null && !_backdropForm.IsDisposed) ? _backdropForm.Handle : IntPtr.Zero;
             IntPtr cur = GetWindow(this.Handle, GW_HWNDNEXT);
             int guard = 0;
@@ -2270,7 +2329,7 @@ namespace ObsidianPrismGlobal
         /// </summary>
         private void UiaWorkerLoop()
         {
-            int selfPid = Process.GetCurrentProcess().Id;
+            int selfPid = (int)_selfPid;
             while (!_uiaExiting)
             {
                 try
@@ -2476,7 +2535,6 @@ namespace ObsidianPrismGlobal
             long nowTicks, Rectangle overlayBounds, IntPtr trackHwnd,
             bool cursorMoved, bool justLClick, bool justRClick, int ptrX, int ptrY, bool routeToDesktopBackdrop)
         {
-            int heldCount = CountTypingKeysHeld();
             uint inputTick = 0;
             bool inputTickChanged = false;
             try
@@ -2495,6 +2553,10 @@ namespace ObsidianPrismGlobal
             }
             catch { }
 
+            // 空闲且无按键按住时跳过 84 次 GetAsyncKeyState 系统调用
+            if (!inputTickChanged && _prevHeldKeyCount == 0) return;
+
+            int heldCount = CountTypingKeysHeld();
             bool keyEdge = heldCount > _prevHeldKeyCount;
             _prevHeldKeyCount = heldCount;
 

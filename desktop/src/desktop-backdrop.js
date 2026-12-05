@@ -118,6 +118,7 @@
     suspendedFullscreen: false,
     desktopUnderIcons: true,
     desktopRule: 'full',
+    maximizedCover: false,
     revealWallpaperUrl: '',
   };
 
@@ -147,6 +148,9 @@
   let revealLastHadContent = false;
   let rippleLastHadContent = false;
   let waterLastHadContent = false;
+  let lastWaveActivityTs = performance.now();
+  let lastAuraDrawAt = 0;
+  let lastIdleGlyphDrawAt = 0;
 
   function getActivePalette() {
     return PALETTES[cfg.palette] || PALETTES.obsidian;
@@ -160,6 +164,8 @@
     if (hostState.paused || hostState.suspendedFullscreen) return false;
     if (!hostState.desktopUnderIcons) return false;
     if (hostState.desktopRule === 'skip') return false;
+    // 最大化窗口完全挡住桌面时停绘，实现 0% GPU 占用
+    if (hostState.maximizedCover) return false;
     return true;
   }
 
@@ -378,7 +384,7 @@
     const o = opts || {};
     const maxR = Math.max(80, Math.min(800, Number(o.maxR ?? cfg.revealRadius) || 360));
     const duration = Math.max(300, Math.min(4000, Number(o.duration ?? cfg.revealDuration) || 1500));
-    if (revealRipples.length >= 20) revealRipples.shift();
+    if (revealRipples.length >= 12) revealRipples.shift();
     revealRipples.push({
       x,
       y,
@@ -429,7 +435,7 @@
     const steps = Math.min(6, Math.max(1, Math.ceil(dist / step)));
     for (let i = 1; i <= steps; i++) {
       const k = i / steps;
-      if (revealTrailPts.length >= 72) revealTrailPts.shift();
+      if (revealTrailPts.length >= 40) revealTrailPts.shift();
       revealTrailPts.push({
         x: lastTrailX + dx * k,
         y: lastTrailY + dy * k,
@@ -444,6 +450,7 @@
 
   function handleTypingPulse(x, y) {
     if (!isBackdropEnabled()) return;
+    lastWaveActivityTs = performance.now();
     const pal = getActivePalette();
 
     if (cfg.typingRippleEnabled) {
@@ -488,6 +495,7 @@
     ptrAura.y = y;
     ptrAura.active = true;
     lastMoveTs = now;
+    lastWaveActivityTs = now;
 
     const CW = G.__agCsRippleCore?.RIPPLE?.cellWidth || 7;
     const CH = G.__agCsRippleCore?.RIPPLE?.cellHeight || 15;
@@ -574,19 +582,21 @@
     const CW = rc?.RIPPLE?.cellWidth || 7;
     const CH = rc?.RIPPLE?.cellHeight || 15;
     let useNativeCore = false;
-    let dpr = Math.min(2, G.devicePixelRatio || 1);
-    let revealDpr = Math.min(1.5, G.devicePixelRatio || 1);
+    let auraDpr = Math.min(1, G.devicePixelRatio || 1);
+    let dpr = Math.min(1.5, G.devicePixelRatio || 1);
+    let revealDpr = Math.min(1.25, G.devicePixelRatio || 1);
     let lastFrameTs = performance.now();
 
     const rebuildAll = () => {
-      dpr = Math.min(2, G.devicePixelRatio || 1);
-      revealDpr = Math.min(1.5, G.devicePixelRatio || 1);
+      auraDpr = Math.min(1, G.devicePixelRatio || 1);
+      dpr = Math.min(1.5, G.devicePixelRatio || 1);
+      revealDpr = Math.min(1.25, G.devicePixelRatio || 1);
       const w = Math.max(1, G.innerWidth || 1280);
       const h = Math.max(1, G.innerHeight || 800);
 
-      auraCv.width = Math.round(w * dpr);
-      auraCv.height = Math.round(h * dpr);
-      try { auraHandle?.resize?.(w, h, dpr); } catch {}
+      auraCv.width = Math.round(w * auraDpr);
+      auraCv.height = Math.round(h * auraDpr);
+      try { auraHandle?.resize?.(w, h, auraDpr); } catch {}
 
       rippleCv.width = Math.round(w * dpr);
       rippleCv.height = Math.round(h * dpr);
@@ -635,21 +645,24 @@
 
       const pal = getActivePalette();
 
-      // 1. 桌面边缘极光光晕
+      // 1. 桌面边缘极光光晕（限频至 ~26 FPS，兼顾流畅与省 GPU）
       if (auraHandle && typeof auraHandle.draw === 'function' && (Number(cfg.auraOpacity) || 0) > 0) {
-        try {
-          auraHandle.draw(now, {
-            dark: true,
-            strength: 0.90,
-            reach: 0.66,
-            prism: 0.94,
-            surge: 0.16,
-            speed: 1.0,
-            continuous: true,
-            spectrum: pal.spectrum,
-            ambientIntensity: 0.9,
-          });
-        } catch {}
+        if (now - lastAuraDrawAt >= 38) {
+          lastAuraDrawAt = now;
+          try {
+            auraHandle.draw(now, {
+              dark: true,
+              strength: 0.90,
+              reach: 0.66,
+              prism: 0.94,
+              surge: 0.16,
+              speed: 1.0,
+              continuous: true,
+              spectrum: pal.spectrum,
+              ambientIntensity: 0.9,
+            });
+          } catch {}
+        }
       }
 
       // 2. WebGL2 流体波场
@@ -659,9 +672,6 @@
           rippleLastHadContent = false;
         }
       } else {
-        if (waveField && typeof waveField.advance === 'function') {
-          try { waveField.advance(dtSec, 12); } catch {}
-        }
         if (ptrAura.active) {
           const age = now - lastMoveTs;
           if (age > 1200) {
@@ -671,7 +681,12 @@
             ptrAura.strength = age <= 750 ? 1 : (1200 - age) / 450;
           }
         }
-        if (useNativeCore && glyphField && typeof glyphField.draw === 'function') {
+        const waveIdle = !ptrAura.active && (now - lastWaveActivityTs > 2600);
+        if (!waveIdle && waveField && typeof waveField.advance === 'function') {
+          try { waveField.advance(dtSec, 12); } catch {}
+        }
+        if (useNativeCore && glyphField && typeof glyphField.draw === 'function' && (!waveIdle || now - lastIdleGlyphDrawAt >= 90)) {
+          if (waveIdle) lastIdleGlyphDrawAt = now;
           try {
             glyphField.draw(now, {
               ink: pal.inkRgb,
@@ -883,6 +898,7 @@
             suspendedFullscreen: Boolean(msg.suspendedFullscreen),
             desktopUnderIcons: msg.desktopUnderIcons !== undefined ? Boolean(msg.desktopUnderIcons) : hostState.desktopUnderIcons,
             desktopRule: msg.desktopRule || hostState.desktopRule,
+            maximizedCover: msg.maximizedCover !== undefined ? Boolean(msg.maximizedCover) : hostState.maximizedCover,
             revealWallpaperUrl: msg.revealWallpaperUrl !== undefined ? String(msg.revealWallpaperUrl || '') : hostState.revealWallpaperUrl,
           };
           syncRevealSourceFromHost();

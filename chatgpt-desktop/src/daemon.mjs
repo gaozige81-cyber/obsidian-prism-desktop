@@ -4,8 +4,8 @@
  * 职责说明：
  * 1. 仅使用 Node 22 内置 http 与 WebSocket 连接本机 127.0.0.1:9341 调试端口。
  * 2. 将 vendor/ripple-core.js、vendor/prism-rim-canvas.js、vendor/motion-engine.js、
- *    vendor/animated-icons.js、vendor/vial-core.js、vendor/dual-mascot-rig.js、
- *    vendor/smooth-caret.js、vendor/crystal-prism-core.js 与 src/prism-chatgpt-client.js 按依赖顺序注入 ChatGPT 主页面。
+ *    vendor/vial-core.js、vendor/dual-mascot-rig.js、vendor/smooth-caret.js、
+ *    vendor/crystal-prism-core.js 与 src/prism-chatgpt-client.js 按依赖顺序注入 ChatGPT 主页面。
  * 3. 通过 Page.addScriptToEvaluateOnNewDocument 保证刷新/重加载自动生效。
  * 4. 当 ChatGPT 桌面端完全关闭且 30 秒内未恢复时，自动干净退出，不留僵尸后台进程。
  */
@@ -84,12 +84,11 @@ process.on('SIGTERM', () => process.exit(0));
  * 拼装完整注入脚本文本（按依赖顺序加载独立视觉模块）
  */
 function buildBundleScript() {
-  // 按模块依赖顺序拼装：底层波场 -> 300Hz棱镜光边 -> 弹簧引擎 -> 矢量动效图标 -> 物理液位瓶 -> 交互宠物舞台 -> 平滑光标 -> 水晶棱镜滑块核心 -> 客户端宿主适配
+  // 按模块依赖顺序拼装：底层波场 -> 300Hz棱镜光边 -> 弹簧引擎 -> 物理液位瓶 -> 交互宠物舞台 -> 平滑光标 -> 水晶棱镜滑块核心 -> 客户端宿主适配
   const files = [
     path.join(ROOT_DIR, 'vendor', 'ripple-core.js'),
     path.join(ROOT_DIR, 'vendor', 'prism-rim-canvas.js'),
     path.join(ROOT_DIR, 'vendor', 'motion-engine.js'),
-    path.join(ROOT_DIR, 'vendor', 'animated-icons.js'),
     path.join(ROOT_DIR, 'vendor', 'vial-core.js'),
     path.join(ROOT_DIR, 'vendor', 'dual-mascot-rig.js'),
     path.join(ROOT_DIR, 'vendor', 'smooth-caret.js'),
