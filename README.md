@@ -72,7 +72,7 @@ obsidian-prism-desktop/
 ### 3. ChatGPT Desktop 原生光学版（`chatgpt-desktop/`）
 - **零修改应用本体**：纯外部 Node.js v22 原生 WebSocket + CDP（`127.0.0.1:9341`）热注入，支持微软商店版 `OpenAI.Codex` / ChatGPT Desktop，安全无残留。
 - **一键无黑框启动 & 幽灵自愈**：通过 `launch-silent.vbs` 静默唤起，自动检测“端口存活但桌面无可见窗口”的幽灵后台并干净自愈拉起；关闭 ChatGPT 主窗口 30 秒后守护进程自动退出，不留僵尸后台。
-- **右下角托盘常驻与自动重接**：新增 `tray-silent.vbs`（`prism-tray.ps1`）系统托盘守卫，首次启动自动开启开机自启；当 ChatGPT 被关闭后重新从开始菜单打开，或**自动更新后自行重启**未带棱镜时，托盘自动弹出通知提醒点击恢复，也支持一键开启自动接管重启。
+- **右下角托盘常驻与自动接管**：新增 `tray-silent.vbs`（`prism-tray.ps1`）系统托盘守卫，首次启动默认开启开机自启与「未带棱镜自动接管重启」（2.5 秒内检测并接管）；无论是直接从任务栏原版图标/开始菜单打开 ChatGPT，还是关掉重开/自动更新重启，都会自动恢复棱镜（可在托盘右键菜单随时关闭自动接管）。
 - **完整 7 大物理光学引擎直驻应用内**：包含 4 只主桌宠 + 3 迷你蟹舞台、GPU 内存/令牌液位瓶、300Hz 输入框流光边、WebGL2 文字水波背景与 `smooth-caret` 丝滑打字光标（与桌面全局版同屏不重影）。
 
 ---
@@ -100,7 +100,7 @@ obsidian-prism-desktop/
 - **前置依赖**：需已安装**微软商店版 ChatGPT Desktop**（`OpenAI.Codex`）与 **Node.js 22+**（零外部 npm 依赖）。
 - **使用方法**：
   - 双击 `scripts\launch-silent.vbs` 即可无黑框一键启动带光学特效的 ChatGPT（同时自动拉起右下角托盘守卫；若要停用注入可运行 `scripts\stop-prism.ps1`）。
-  - 也可直接双击 `scripts\tray-silent.vbs` 启动右下角托盘常驻按钮，点击图标或通知即可随时唤醒/重注；首次运行默认加入登录开机自启，可在托盘右键菜单随时开关「开机自启」与「未带棱镜时自动接管重启」。
+  - 也可直接双击 `scripts\tray-silent.vbs` 启动右下角托盘常驻按钮；首次运行默认加入登录开机自启并开启「未带棱镜时自动接管重启」，直接从任务栏/开始菜单打开 ChatGPT 也会自动恢复棱镜（托盘右键菜单可随时关闭）。
   - **Windows 11 常显提示**：新托盘图标默认会收入右下角溢出区 `^`，可按住图标拖到任务栏，或前往 **设置 → 个性化 → 任务栏 → 其他系统托盘图标** 中开启常显。
   - 可运行一次 `powershell -ExecutionPolicy Bypass -File .\scripts\create-desktop-shortcut.ps1` 在桌面生成 **`ChatGPT · Prism.lnk`** 快捷方式（并同步拉起托盘守卫）。
 

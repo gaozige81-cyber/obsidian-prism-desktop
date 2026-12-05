@@ -3,9 +3,9 @@
     Obsidian Prism for ChatGPT Desktop 右下角系统托盘常驻守卫
 .DESCRIPTION
     1. 以单实例 Mutex 常驻屏幕右下角系统托盘，随时提供一键「用棱镜启动 / 唤醒 ChatGPT」入口。
-    2. 每 4 秒检测一次 ChatGPT Desktop 进程及 127.0.0.1:9341 调试端口：
-       - 若检测到 ChatGPT 在运行但未带棱镜（如从开始菜单启动或自动更新后自行重启），
-         每个会话通知一次，支持点击通知一键用棱镜接管重启；或由用户开启「自动接管重启」。
+    2. 每 2.5 秒检测一次 ChatGPT Desktop 进程及 127.0.0.1:9341 调试端口：
+       - 若检测到 ChatGPT 在运行但未带棱镜（如从任务栏/开始菜单启动或自动更新后自行重启），
+         默认自动接管并用棱镜重启（可在托盘右键菜单随时关闭，改回仅弹窗提醒模式）。
     3. 首次运行自动注册登录开机自启（可在右键菜单随时开关），状态持久化在 state\tray-settings.json。
 #>
 $ErrorActionPreference = "Stop"
@@ -41,7 +41,8 @@ $script:CdpPort = 9341
 New-Item -ItemType Directory -Path $script:StateDir -Force | Out-Null
 
 $script:Settings = [ordered]@{
-    autoTakeover         = $false
+    # 默认开启自动接管：从任务栏原版图标或自动更新重启时无需手动点通知即可自动恢复棱镜
+    autoTakeover         = $true
     autostartInitialized = $false
 }
 $script:HandledUnprismKey = $null
@@ -475,12 +476,12 @@ try {
     })
 
     if ($isFirstRun) {
-        Show-TrayBalloon -Title "ChatGPT · Prism" -Message "已常驻右下角托盘并开机自启，可在右键菜单关闭" -Icon ([System.Windows.Forms.ToolTipIcon]::Info) -Action "none"
+        Show-TrayBalloon -Title "ChatGPT · Prism" -Message "已常驻右下角托盘，默认开机自启并自动接管无棱镜 ChatGPT（右键菜单可关闭）" -Icon ([System.Windows.Forms.ToolTipIcon]::Info) -Action "none"
     }
 
-    # 4 秒轮询定时器
+    # 2.5 秒轮询定时器：确保用户刚打开原版 ChatGPT 后尽早自动接管，避免开始输入后才重启
     $script:PollTimer = New-Object System.Windows.Forms.Timer
-    $script:PollTimer.Interval = 4000
+    $script:PollTimer.Interval = 2500
     $script:PollTimer.Add_Tick({
         Update-PrismTrayStatus
     })
