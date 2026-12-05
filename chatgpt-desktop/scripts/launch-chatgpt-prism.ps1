@@ -6,6 +6,11 @@
     2. 若 9341 已就绪且存在可见窗口，直接唤醒并置前；若端口通但属于不可见幽灵进程，自动清理后干净重启。
     3. 等待 9341 端口就绪后，以隐藏窗口启动并校验 Node.js CDP 注入守护进程（src\daemon.mjs）。
 #>
+param(
+    # 由托盘守卫拉起时传入，避免重复检测和二次拉起托盘进程
+    [switch]$NoTray
+)
+
 $ErrorActionPreference = "Stop"
 
 $CdpPort = 9341
@@ -263,6 +268,25 @@ try {
         }
     } else {
         Write-LaunchLog "守护进程已在运行，跳过重复拉起"
+    }
+
+    # 4. 默认顺带拉起右下角系统托盘常驻守卫（从托盘内部调用时通过 -NoTray 跳过）
+    if (-not $NoTray) {
+        try {
+            $trayVbs = Join-Path $PSScriptRoot "tray-silent.vbs"
+            if (Test-Path $trayVbs) {
+                $trayRunning = @(
+                    Get-CimInstance Win32_Process -Filter "Name='powershell.exe'" -ErrorAction SilentlyContinue |
+                        Where-Object { $_.CommandLine -match 'prism-tray\.ps1' }
+                )
+                if ($trayRunning.Count -eq 0) {
+                    Start-Process -FilePath (Join-Path $env:SystemRoot "System32\wscript.exe") -ArgumentList @("//B", "`"$trayVbs`"") | Out-Null
+                    Write-LaunchLog "已自动拉起右下角系统托盘守卫 (tray-silent.vbs)"
+                }
+            }
+        } catch {
+            Write-LaunchLog "拉起系统托盘守卫失败（不影响主注入流程）: $($_.Exception.Message)"
+        }
     }
 } catch {
     Write-LaunchLog "启动失败: $($_.Exception.Message)"

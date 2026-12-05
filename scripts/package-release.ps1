@@ -105,6 +105,7 @@ try {
     Copy-Item (Join-Path $ChatGptRoot "src") (Join-Path $StageChatGpt "src") -Recurse -Force
     Copy-Item (Join-Path $ChatGptRoot "vendor") (Join-Path $StageChatGpt "vendor") -Recurse -Force
     Copy-Item (Join-Path $ChatGptRoot "scripts") (Join-Path $StageChatGpt "scripts") -Recurse -Force
+    Copy-Item (Join-Path $ChatGptRoot "assets") (Join-Path $StageChatGpt "assets") -Recurse -Force
     Copy-Item (Join-Path $RepoRoot "LICENSE") $StageChatGpt -Force
     Copy-Item (Join-Path $RepoRoot "THIRD_PARTY_NOTICES.md") $StageChatGpt -Force
     if (Test-Path (Join-Path $RepoRoot "README.md")) {

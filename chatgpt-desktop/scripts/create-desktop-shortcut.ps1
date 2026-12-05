@@ -46,3 +46,20 @@ $shortcut.Description = "启动 ChatGPT Desktop（Obsidian Prism 光学特效注
 $shortcut.Save()
 
 Write-Host "SHORTCUT_CREATED: $ShortcutPath"
+
+# 顺带检查并拉起右下角系统托盘常驻守卫，避免后续关闭或自动更新后找不到入口
+$TrayVbs = Join-Path $ScriptsDir "tray-silent.vbs"
+if (Test-Path $TrayVbs) {
+    try {
+        $trayRunning = @(
+            Get-CimInstance Win32_Process -Filter "Name='powershell.exe'" -ErrorAction SilentlyContinue |
+                Where-Object { $_.CommandLine -match 'prism-tray\.ps1' }
+        )
+        if ($trayRunning.Count -eq 0) {
+            Start-Process -FilePath (Join-Path $env:SystemRoot "System32\wscript.exe") -ArgumentList @("//B", "`"$TrayVbs`"") | Out-Null
+            Write-Host "TRAY_STARTED"
+        }
+    } catch {
+        # 托盘拉起失败不影响快捷方式创建结果
+    }
+}
