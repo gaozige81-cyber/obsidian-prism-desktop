@@ -47,6 +47,8 @@
     vialCanvas: 'op-chatgpt-vial-canvas',
     vialTip: 'op-chatgpt-vial-tip',
     ctxMenu: 'op-chatgpt-ctx-menu',
+    telemetryBar: 'op-chatgpt-telemetry-bar',
+    effortSliderStyle: 'op-chatgpt-effort-style',
     fab: 'op-chatgpt-fab',
     drawer: 'op-chatgpt-drawer',
   };
@@ -244,6 +246,8 @@
     mascotRosterUpgraded: true,
     habitatMode: 'auto',
     vialEnabled: true,
+    effortSliderEnabled: true,
+    telemetryHudEnabled: true,
     contextMenuEnabled: true,
     sidebarRestyle: true,
     sidebarCompact: false,
@@ -331,6 +335,45 @@
   const cleanups = [];
   const animatedNodes = typeof WeakSet === 'function' ? new WeakSet() : null;
 
+  // React Query 客户端与遥测/水晶滑块运行态缓存
+  let cachedQueryClient = null;
+  let runtimeDataCache = { at: 0, data: null };
+  const telemetryState = {
+    timer: 0,
+    streaming: false,
+    streamStartMs: 0,
+    firstTokenMs: 0,
+    baseChars: 0,
+    lastChars: 0,
+    lastSampleMs: 0,
+    tps: 0,
+    latestTps: 0,
+    ttftSeconds: 0,
+    rounds: 0,
+    convKey: '',
+    maxTokens: 128000,
+    barEl: null,
+    cardPinned: false,
+    hoverTimer: 0,
+    leaveTimer: 0,
+    docClickBound: false,
+    docClickHandler: null,
+  };
+  const effortSliderState = {
+    sliderWrap: null,
+    trackEl: null,
+    canvasEl: null,
+    inst: null,
+    raf: 0,
+    lastMs: 0,
+    lastFill: -1,
+    lastValNow: '',
+    ptrX: -9999,
+    ptrY: -9999,
+    obs: null,
+    cleanup: null,
+  };
+
   // 2D 液态水波环池（用于鼠标移动尾迹、左键水波与发送起飞能量环）
   const waterRings = [];
   let lastWaterMoveTs = 0;
@@ -385,7 +428,7 @@
   }
 
   /**
-   * 估算当前会话文本规模（用于驱动右下角物理液位瓶水柱高度）
+   * 估算当前会话文本规模（优先采用当前模型真实 maxTokens，同步驱动右下角液位瓶与底部环形进度）
    */
   function computeConversationContextMetrics() {
     try {
@@ -394,13 +437,16 @@
       for (const el of bubbles) {
         chars += (el.textContent || '').length;
       }
-      // 按中英文混合粗略折算 Token（约 2 字符 ≈ 1 token），128K 上下文满瓶，最低 0.16 保持视觉美观
+      const rt = readChatGptRuntimeData();
+      const maxTok = Number(rt?.maxTokens) > 0 ? Number(rt.maxTokens) : (telemetryState.maxTokens || 128000);
+      telemetryState.maxTokens = maxTok;
+      // 按中英文混合粗略折算 Token（约 2 字符 ≈ 1 token），最低 0.16 保证液位瓶视觉层次
       const tokens = Math.round(chars * 0.52);
-      const ratio = tokens / 128000;
+      const ratio = tokens / maxTok;
       const fill = Math.min(0.96, Math.max(0.16, 0.16 + ratio * 0.8));
-      vialStats = { fill, tokens, turns: bubbles.length, chars };
+      vialStats = { fill, tokens, maxTokens: maxTok, ratio: Math.min(0.99, Math.max(0, ratio)), turns: bubbles.length, chars };
     } catch {
-      vialStats = { fill: 0.22, tokens: 0, turns: 0, chars: 0 };
+      vialStats = { fill: 0.22, tokens: 0, maxTokens: 128000, ratio: 0, turns: 0, chars: 0 };
     }
     return vialStats;
   }
@@ -1133,6 +1179,229 @@
         height: 1px; margin: 4px 6px; background: rgba(255,255,255,0.1);
       }
 
+      /* 输入框底部实时遥测状态条与毛玻璃详情卡（对齐 Antigravity Prism Telemetry） */
+      #${IDS.telemetryBar} {
+        position: relative !important;
+        display: flex !important;
+        align-items: center !important;
+        justify-content: space-between !important;
+        gap: 8px !important;
+        height: 24px !important;
+        margin: 2px 12px 6px !important;
+        padding: 0 2px !important;
+        font-family: Inter, system-ui, -apple-system, "Segoe UI", "Microsoft YaHei UI", sans-serif !important;
+        font-size: 11px !important;
+        line-height: 16px !important;
+        font-variant-numeric: tabular-nums !important;
+        color: ${pal.isDark ? 'rgba(218, 226, 240, 0.84)' : 'rgba(30, 41, 59, 0.86)'} !important;
+        user-select: none !important;
+        z-index: 25 !important;
+      }
+      #${IDS.telemetryBar} .op-tel-left {
+        display: inline-flex !important;
+        align-items: center !important;
+        gap: 6px !important;
+        min-width: 0 !important;
+        flex-shrink: 1 !important;
+      }
+      #${IDS.telemetryBar} .op-tel-model-btn {
+        display: inline-flex !important;
+        align-items: center !important;
+        gap: 5px !important;
+        height: 21px !important;
+        padding: 0 7px !important;
+        border-radius: 999px !important;
+        border: 1px solid ${pal.isDark ? 'rgba(255,255,255,0.10)' : 'rgba(15,23,42,0.10)'} !important;
+        background: ${pal.isDark ? 'rgba(255,255,255,0.045)' : 'rgba(15,23,42,0.045)'} !important;
+        color: ${pal.isDark ? '#e2e8f0' : '#0f172a'} !important;
+        font: inherit !important;
+        font-size: 11px !important;
+        font-weight: 500 !important;
+        cursor: pointer !important;
+        white-space: nowrap !important;
+        max-width: 240px !important;
+        overflow: hidden !important;
+        text-overflow: ellipsis !important;
+        transition: background .15s ease, border-color .15s ease !important;
+      }
+      #${IDS.telemetryBar} .op-tel-model-btn:hover {
+        background: ${pal.isDark ? 'rgba(255,255,255,0.095)' : 'rgba(15,23,42,0.08)'} !important;
+        border-color: ${pal.accent}88 !important;
+      }
+      #${IDS.telemetryBar} .op-tel-chips {
+        display: inline-flex !important;
+        align-items: center !important;
+        gap: 2px !important;
+        flex-shrink: 0 !important;
+      }
+      #${IDS.telemetryBar} .op-tel-chip {
+        position: relative !important;
+        display: inline-flex !important;
+        align-items: center !important;
+        gap: 4px !important;
+        height: 22px !important;
+        padding: 0 6px !important;
+        border-radius: 6px !important;
+        border: none !important;
+        background: transparent !important;
+        color: ${pal.isDark ? 'rgba(218, 226, 240, 0.85)' : '#1e293b'} !important;
+        font: inherit !important;
+        font-size: 11px !important;
+        cursor: pointer !important;
+        white-space: nowrap !important;
+        transition: background .15s ease, color .15s ease !important;
+      }
+      #${IDS.telemetryBar} .op-tel-chip:hover,
+      #${IDS.telemetryBar} .op-tel-chip[aria-expanded="true"] {
+        background: ${pal.isDark ? 'rgba(255,255,255,0.07)' : 'rgba(15,23,42,0.06)'} !important;
+        color: ${pal.isDark ? '#ffffff' : '#020617'} !important;
+      }
+      #${IDS.telemetryBar} .op-tel-chip + .op-tel-chip::before {
+        content: "·";
+        position: absolute;
+        left: -2px;
+        top: 50%;
+        transform: translateY(-50%);
+        opacity: 0.34;
+        pointer-events: none;
+      }
+      #${IDS.telemetryBar} .op-tel-chip strong {
+        font-weight: 600 !important;
+        color: ${pal.isDark ? '#f8fafc' : '#0f172a'} !important;
+      }
+      #${IDS.telemetryBar} .op-tel-chip .op-tel-dim {
+        opacity: 0.62 !important;
+        font-size: 10.5px !important;
+      }
+      #${IDS.telemetryBar} .op-tel-chip[data-warn="1"] strong { color: #f59e0b !important; }
+      #${IDS.telemetryBar} .op-tel-chip[data-warn="2"] strong { color: #f87171 !important; }
+      #${IDS.telemetryBar}[data-narrow="1"] .op-tel-chip[data-card="week"] { display: none !important; }
+      #${IDS.telemetryBar}[data-compact="1"] .op-tel-chip[data-card="speed"] { display: none !important; }
+      #${IDS.telemetryBar} .op-tel-ring {
+        position: relative !important;
+        display: inline-block !important;
+        width: 11px !important;
+        height: 11px !important;
+        border-radius: 50% !important;
+        background: conic-gradient(${pal.accent2} var(--op-used-angle, 24deg), rgba(148,163,184,0.28) 0) !important;
+        flex-shrink: 0 !important;
+        box-shadow: 0 0 8px ${pal.accent2}44 !important;
+      }
+      #${IDS.telemetryBar} .op-tel-ring::after {
+        content: "";
+        position: absolute;
+        inset: 2.3px;
+        border-radius: 50%;
+        background: ${pal.isDark ? '#141720' : '#f8fafc'};
+      }
+      #${IDS.telemetryBar} .op-tel-card {
+        position: absolute !important;
+        right: 0 !important;
+        bottom: calc(100% + 10px) !important;
+        width: min(304px, calc(100vw - 28px)) !important;
+        padding: 12px 13px !important;
+        border-radius: 12px !important;
+        border: 1px solid ${pal.isDark ? 'rgba(255,255,255,0.16)' : 'rgba(15,23,42,0.14)'} !important;
+        background: ${pal.isDark ? `rgba(${pal.panelRgb}, 0.96)` : 'rgba(255,255,255,0.96)'} !important;
+        color: ${pal.isDark ? '#eef1f7' : '#0f172a'} !important;
+        box-shadow: 0 18px 42px rgba(0,0,0,0.42), 0 0 22px ${pal.glowA} !important;
+        backdrop-filter: blur(22px) saturate(160%) !important;
+        z-index: 2147483020 !important;
+      }
+      #${IDS.telemetryBar} .op-tel-card[hidden] { display: none !important; }
+      #${IDS.telemetryBar} .op-tel-card::after {
+        content: "";
+        position: absolute;
+        left: 0;
+        right: 0;
+        top: 100%;
+        height: 12px;
+      }
+      #${IDS.telemetryBar} .op-tel-head {
+        display: flex; align-items: center; justify-content: space-between;
+        font-size: 11px; font-weight: 600; opacity: 0.78; margin-bottom: 6px;
+      }
+      #${IDS.telemetryBar} .op-tel-summary {
+        display: block; font-size: 13px; font-weight: 600; margin-bottom: 2px;
+      }
+      #${IDS.telemetryBar} .op-tel-tokens {
+        margin: 0 0 8px; font-size: 11px; opacity: 0.72;
+      }
+      #${IDS.telemetryBar} .op-tel-track {
+        height: 5px; border-radius: 999px; background: rgba(148,163,184,0.22); overflow: hidden; margin-bottom: 10px;
+      }
+      #${IDS.telemetryBar} .op-tel-track > i {
+        display: block; height: 100%; border-radius: 999px;
+        background: linear-gradient(90deg, ${pal.accent}, ${pal.accent2});
+      }
+      #${IDS.telemetryBar} .op-tel-dl {
+        display: grid; grid-template-columns: auto 1fr; gap: 4px 10px; margin: 6px 0 8px; font-size: 11px;
+      }
+      #${IDS.telemetryBar} .op-tel-dl dt { opacity: 0.62; }
+      #${IDS.telemetryBar} .op-tel-dl dd { margin: 0; text-align: right; font-weight: 500; }
+      #${IDS.telemetryBar} .op-tel-dl dd[data-warn="1"] { color: #f59e0b; }
+      #${IDS.telemetryBar} .op-tel-dl dd[data-warn="2"] { color: #f87171; }
+      #${IDS.telemetryBar} .op-tel-foot {
+        margin: 4px 0 0; font-size: 10px; opacity: 0.56;
+      }
+
+      /* 模型菜单原生推理滑块「写实水晶裂纹棱镜」光学覆层 */
+      [data-model-picker-power-slider].op-effort-skinned [class*="Root-"] {
+        border-radius: 999px !important;
+        box-shadow: 0 0 18px ${pal.accent}52, 0 0 0 1px rgba(255,255,255,0.10) !important;
+        transition: box-shadow .18s ease !important;
+      }
+      [data-model-picker-power-slider].op-effort-skinned [class*="Root-"]:hover {
+        box-shadow: 0 0 22px ${pal.accent2}66, 0 0 0 1px rgba(255,255,255,0.18) !important;
+      }
+      [data-model-picker-power-slider].op-effort-skinned [class*="Track-"] {
+        position: relative !important;
+        overflow: hidden !important;
+        height: 28px !important;
+        border-radius: 999px !important;
+        background: rgba(15, 18, 28, 0.90) !important;
+        box-shadow: inset 0 1px 3px rgba(0,0,0,0.45) !important;
+      }
+      [data-model-picker-power-slider].op-effort-skinned [class*="Range-"] {
+        background: transparent !important;
+        opacity: 0 !important;
+      }
+      [data-model-picker-power-slider].op-effort-skinned [class*="TickRail-"] {
+        position: relative !important;
+        z-index: 2 !important;
+        pointer-events: none !important;
+      }
+      [data-model-picker-power-slider].op-effort-skinned [class*="ThumbRail-"] {
+        z-index: 3 !important;
+      }
+      [data-model-picker-power-slider].op-effort-skinned [class*="Thumb-"] {
+        width: 24px !important;
+        height: 24px !important;
+        border-radius: 50% !important;
+        background: radial-gradient(circle at 35% 30%, #4b5563, #1e2433 72%) !important;
+        border: 1px solid rgba(255,255,255,0.34) !important;
+        box-shadow: 0 2px 10px rgba(0,0,0,0.62), inset 0 1px 1.5px rgba(255,255,255,0.28) !important;
+      }
+      .op-effort-crystal-cv {
+        position: absolute !important;
+        inset: 0 !important;
+        width: 100% !important;
+        height: 100% !important;
+        border-radius: 999px !important;
+        pointer-events: none !important;
+        z-index: 1 !important;
+      }
+      .op-effort-menu-lbl {
+        font-size: 11.5px !important;
+        font-weight: 600 !important;
+        color: ${pal.isDark ? '#e2e8f0' : '#0f172a'} !important;
+        opacity: 0.88 !important;
+        margin-right: auto !important;
+        padding-left: 6px !important;
+        pointer-events: none !important;
+        white-space: nowrap !important;
+      }
+
       ${controlUiCss}
     `;
   }
@@ -1533,6 +1802,9 @@
         lastWaterMoveTs = now;
         emitWaterRings(x, y, 'move');
       }
+      effortSliderState.ptrX = x;
+      effortSliderState.ptrY = y;
+      try { effortSliderState.inst?.setPointerClient?.(x, y); } catch {}
       try { prismRimCtl?.onPointerMove?.(e); } catch {}
     };
 
@@ -2123,9 +2395,585 @@
   }
 
   /**
+   * 定位并缓存 ChatGPT 内部 React Query 客户端（只读访问配额与模型元数据，绝不劫持网络请求）
+   */
+  function findReactQueryClient() {
+    if (cachedQueryClient && typeof cachedQueryClient.getQueryCache === 'function') {
+      return cachedQueryClient;
+    }
+    try {
+      const rootEl = document.getElementById('root') || document.body?.firstElementChild;
+      if (!rootEl) return null;
+      const rfk = Object.keys(rootEl).find((k) => k.startsWith('__reactContainer') || k.startsWith('__reactFiber'));
+      if (!rfk || !rootEl[rfk]) return null;
+      const seen = new Set();
+      const stack = [rootEl[rfk]];
+      for (let steps = 0; stack.length && steps < 520; steps++) {
+        const n = stack.pop();
+        if (!n || seen.has(n)) continue;
+        seen.add(n);
+        const c = n.memoizedProps?.client || n.memoizedProps?.value?.client;
+        if (c && typeof c.getQueryCache === 'function') {
+          cachedQueryClient = c;
+          return c;
+        }
+        if (n.child) stack.push(n.child);
+        if (n.sibling) stack.push(n.sibling);
+      }
+    } catch {}
+    return null;
+  }
+
+  function formatResetEta(resetAtSec) {
+    const targetMs = Number(resetAtSec) > 1e11 ? Number(resetAtSec) : Number(resetAtSec) * 1000;
+    const diffSec = Math.round((targetMs - Date.now()) / 1000);
+    if (!Number.isFinite(diffSec) || diffSec <= 0) return '';
+    const d = Math.floor(diffSec / 86400);
+    const h = Math.floor((diffSec % 86400) / 3600);
+    const m = Math.max(1, Math.floor((diffSec % 3600) / 60));
+    if (d > 0) return `${d}d${h}h`;
+    if (h > 0) return `${h}h${m}m`;
+    return `${m}m`;
+  }
+
+  function formatTokCompact(n) {
+    if (!Number.isFinite(n) || n < 0) return '—';
+    if (n >= 1e6) return `${(n / 1e6).toFixed(1).replace(/\.0$/, '')}M`;
+    if (n >= 1e3) return `${Math.round(n / 1e3)}K`;
+    return String(Math.round(n));
+  }
+
+  /**
+   * 安全读取 ChatGPT 实时运行态数据（当前模型、推理档位、5h/周配额与模型上下文上限）
+   */
+  function readChatGptRuntimeData(force = false) {
+    const now = Date.now();
+    if (!force && runtimeDataCache.data && now - runtimeDataCache.at < 900) {
+      return runtimeDataCache.data;
+    }
+
+    const res = {
+      modelLabel: 'ChatGPT',
+      slug: '',
+      effortLabel: '',
+      effortKey: '',
+      powerIndex: -1,
+      maxTokens: 128000,
+      planType: '',
+      five: null,
+      week: null,
+    };
+
+    try {
+      const btn = document.querySelector('button[data-selected-reasoning-effort]');
+      if (btn) {
+        res.effortKey = btn.getAttribute('data-selected-reasoning-effort') || '';
+        const btnTxt = (btn.innerText || '').trim();
+        if (btnTxt) res.effortLabel = btnTxt;
+        const fk = Object.keys(btn).find((k) => k.startsWith('__reactFiber'));
+        let f = fk ? btn[fk] : null;
+        for (let i = 0; i < 30 && f; i++) {
+          const cand = f.memoizedProps?.selectedLabelCandidate;
+          if (cand && typeof cand === 'object') {
+            if (cand.modelLabel) res.modelLabel = String(cand.modelLabel);
+            if (cand.model) res.slug = String(cand.model);
+            if (cand.sliderLabel) res.effortLabel = String(cand.sliderLabel);
+            if (cand.reasoningEffort) res.effortKey = String(cand.reasoningEffort);
+            if (Number.isFinite(cand.powerSettingIndex)) res.powerIndex = cand.powerSettingIndex;
+            break;
+          }
+          f = f.return;
+        }
+      }
+
+      const qc = findReactQueryClient();
+      const queries = qc?.getQueryCache?.().getAll?.() || [];
+      const rlQ = queries.find((q) => Array.isArray(q.queryKey) && q.queryKey[0] === 'rate-limit-status' && q.state?.data);
+      const mQ = queries.find((q) => Array.isArray(q.queryKey) && q.queryKey[0] === 'chatgpt-models' && q.queryKey.length === 1 && q.state?.data);
+
+      const rl = rlQ?.state?.data;
+      if (rl && typeof rl === 'object') {
+        if (rl.plan_type) res.planType = String(rl.plan_type).toUpperCase();
+        const parseWin = (w) => {
+          if (!w || typeof w !== 'object' || !Number.isFinite(Number(w.used_percent))) return null;
+          const rem = Math.max(0, Math.min(100, Math.round(100 - Number(w.used_percent))));
+          return { rem, eta: formatResetEta(w.reset_at) };
+        };
+        res.five = parseWin(rl.rate_limit?.primary_window);
+        res.week = parseWin(rl.rate_limit?.secondary_window);
+      }
+
+      const md = mQ?.state?.data;
+      if (md && typeof md === 'object') {
+        const slug = res.slug || md.defaultModelSlug || '';
+        if (!res.slug && slug) res.slug = slug;
+        const cfgMap = md.modelConfigBySlug || {};
+        const mc = cfgMap[slug] || cfgMap[`${slug}-thinking`] || cfgMap[md.defaultModelSlug];
+        if (mc) {
+          if (Number(mc.maxTokens) > 0) res.maxTokens = Number(mc.maxTokens);
+          if (res.modelLabel === 'ChatGPT' && mc.title) res.modelLabel = String(mc.title);
+        }
+      }
+    } catch {}
+
+    runtimeDataCache = { at: now, data: res };
+    return res;
+  }
+
+  /**
+   * 采样最新助手输出字符增速，实时计算吞吐 tok/s 与首字延迟 TTFT
+   */
+  function sampleTelemetrySpeed() {
+    const convKey = `${location.pathname || ''}|${location.search || ''}`;
+    if (convKey !== telemetryState.convKey) {
+      telemetryState.convKey = convKey;
+      telemetryState.streaming = false;
+      telemetryState.tps = 0;
+      telemetryState.latestTps = 0;
+      telemetryState.ttftSeconds = 0;
+      telemetryState.rounds = 0;
+    }
+
+    const isStr = detectStreaming();
+    const bubbles = document.querySelectorAll('[data-local-conversation-final-assistant]');
+    const lastBubble = bubbles.length ? bubbles[bubbles.length - 1] : null;
+    const curChars = lastBubble ? (lastBubble.textContent || '').length : 0;
+    const now = performance.now();
+
+    if (isStr && !telemetryState.streaming) {
+      telemetryState.streaming = true;
+      telemetryState.streamStartMs = now;
+      telemetryState.firstTokenMs = 0;
+      telemetryState.baseChars = curChars;
+      telemetryState.lastChars = curChars;
+      telemetryState.lastSampleMs = now;
+      telemetryState.tps = 0;
+      telemetryState.rounds += 1;
+    } else if (isStr && telemetryState.streaming) {
+      const totalDelta = Math.max(0, curChars - telemetryState.baseChars);
+      if (totalDelta > 0 && !telemetryState.firstTokenMs) {
+        telemetryState.firstTokenMs = now;
+        telemetryState.ttftSeconds = Math.max(0.05, (now - telemetryState.streamStartMs) / 1000);
+      }
+      const elapsedSec = (now - (telemetryState.firstTokenMs || telemetryState.streamStartMs)) / 1000;
+      if (elapsedSec > 0.2 && totalDelta > 0) {
+        const instTps = (totalDelta * 0.52) / elapsedSec;
+        telemetryState.tps = telemetryState.tps > 0 ? telemetryState.tps * 0.65 + instTps * 0.35 : instTps;
+        telemetryState.latestTps = telemetryState.tps;
+      }
+      telemetryState.lastChars = curChars;
+      telemetryState.lastSampleMs = now;
+    } else if (!isStr && telemetryState.streaming) {
+      telemetryState.streaming = false;
+      if (telemetryState.tps > 0) telemetryState.latestTps = telemetryState.tps;
+    }
+  }
+
+  /**
+   * 创建并更新输入框底部的实时遥测状态条与悬浮详情卡片
+   */
+  function syncTelemetryHud() {
+    const existing = document.getElementById(IDS.telemetryBar);
+    if (!cfg.enabled || !cfg.telemetryHudEnabled) {
+      teardownTelemetryHud();
+      return;
+    }
+
+    const comp = findVisibleComposerSurface();
+    if (!comp) {
+      if (existing) existing.style.display = 'none';
+      return;
+    }
+
+    const bodyContainer = comp.querySelector('[class*="ComposerLayoutBody-"]') || comp;
+    let bar = existing;
+    if (!bar) {
+      bar = document.createElement('div');
+      bar.id = IDS.telemetryBar;
+      bar.setAttribute('data-ag-owned', '1');
+      bar.innerHTML = `
+        <div class="op-tel-left">
+          <button type="button" class="op-tel-model-btn" title="点击打开模型与推理等级切换">
+            <svg width="12" height="12" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M12 1.5Q13 11 22.5 12Q13 13 12 22.5Q11 13 1.5 12Q11 11 12 1.5Z" fill="currentColor"/></svg>
+            <span class="op-tel-model-txt">ChatGPT</span>
+          </button>
+        </div>
+        <div class="op-tel-chips">
+          <button type="button" class="op-tel-chip" data-card="five" aria-expanded="false" hidden><span class="op-tel-dim">5h</span><strong data-tel="five">—</strong></button>
+          <button type="button" class="op-tel-chip" data-card="week" aria-expanded="false" hidden><span class="op-tel-dim">周</span><strong data-tel="week">—</strong></button>
+          <button type="button" class="op-tel-chip" data-card="speed" aria-expanded="false"><strong data-tel="tps">—</strong><span class="op-tel-dim">tok/s</span></button>
+          <button type="button" class="op-tel-chip" data-card="context" aria-expanded="false"><span class="op-tel-ring" data-tel="ring"></span><strong data-tel="ctx">0%</strong></button>
+        </div>
+        <section class="op-tel-card" hidden>
+          <div class="op-tel-head"><span>上下文窗口</span><span data-tel="plan">—</span></div>
+          <strong class="op-tel-summary" data-tel="summary">已用 0% · 剩余 100%</strong>
+          <p class="op-tel-tokens" data-tel="tokens">0 / 128K tok</p>
+          <div class="op-tel-track"><i data-tel="fill" style="width:2%"></i></div>
+          <dl class="op-tel-dl">
+            <dt>当前模型</dt><dd data-tel="d-model">—</dd>
+            <dt>5h 配额</dt><dd data-tel="d-five">—</dd>
+            <dt>周配额</dt><dd data-tel="d-week">—</dd>
+            <dt>吞吐速率</dt><dd data-tel="d-speed">—</dd>
+            <dt>本地对话</dt><dd data-tel="d-turns">—</dd>
+          </dl>
+          <p class="op-tel-foot">配额实时同步自 ChatGPT · 速率与上下文为本机估算</p>
+        </section>
+      `;
+
+      const modelBtn = bar.querySelector('.op-tel-model-btn');
+      modelBtn?.addEventListener('click', (e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        const nativeBtn = document.querySelector('button[data-selected-reasoning-effort]');
+        if (nativeBtn) {
+          nativeBtn.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, cancelable: true, button: 0, pointerType: 'mouse' }));
+          nativeBtn.click();
+        }
+      });
+
+      const card = bar.querySelector('.op-tel-card');
+      const setCardOpen = (open, pin = false) => {
+        if (!card) return;
+        clearTimeout(telemetryState.hoverTimer);
+        clearTimeout(telemetryState.leaveTimer);
+        card.hidden = !open;
+        if (!open) telemetryState.cardPinned = false;
+        else if (pin) telemetryState.cardPinned = true;
+        bar.querySelectorAll('.op-tel-chip').forEach((c) => c.setAttribute('aria-expanded', open ? 'true' : 'false'));
+        if (open) {
+          // 展开瞬间立即同步全部明细数值，避免首帧闪烁占位符
+          syncTelemetryHud();
+        }
+      };
+
+      bar.querySelectorAll('.op-tel-chip').forEach((chip) => {
+        chip.addEventListener('click', (e) => {
+          e.preventDefault();
+          e.stopPropagation();
+          const willOpen = card.hidden || !telemetryState.cardPinned;
+          setCardOpen(willOpen, willOpen);
+        });
+        chip.addEventListener('pointerenter', () => {
+          if (telemetryState.cardPinned) return;
+          clearTimeout(telemetryState.leaveTimer);
+          clearTimeout(telemetryState.hoverTimer);
+          telemetryState.hoverTimer = setTimeout(() => setCardOpen(true, false), 160);
+        });
+        chip.addEventListener('pointerleave', () => {
+          if (telemetryState.cardPinned) return;
+          clearTimeout(telemetryState.hoverTimer);
+          telemetryState.leaveTimer = setTimeout(() => setCardOpen(false, false), 220);
+        });
+      });
+
+      card?.addEventListener('pointerenter', () => clearTimeout(telemetryState.leaveTimer));
+      card?.addEventListener('pointerleave', () => {
+        if (telemetryState.cardPinned) return;
+        telemetryState.leaveTimer = setTimeout(() => setCardOpen(false, false), 200);
+      });
+
+      if (!telemetryState.docClickBound) {
+        telemetryState.docClickHandler = (ev) => {
+          if (!telemetryState.barEl || !telemetryState.barEl.contains(ev.target)) {
+            const cd = telemetryState.barEl?.querySelector('.op-tel-card');
+            if (cd && !cd.hidden) {
+              cd.hidden = true;
+              telemetryState.cardPinned = false;
+              telemetryState.barEl.querySelectorAll('.op-tel-chip').forEach((c) => c.setAttribute('aria-expanded', 'false'));
+            }
+          }
+        };
+        document.addEventListener('pointerdown', telemetryState.docClickHandler, true);
+        telemetryState.docClickBound = true;
+      }
+    }
+
+    if (bar.parentElement !== bodyContainer) {
+      bodyContainer.appendChild(bar);
+    }
+    bar.style.display = '';
+    telemetryState.barEl = bar;
+
+    const compW = Math.round(comp.getBoundingClientRect().width || 700);
+    bar.setAttribute('data-narrow', compW < 540 ? '1' : '0');
+    bar.setAttribute('data-compact', compW < 420 ? '1' : '0');
+
+    const rt = readChatGptRuntimeData();
+    const metrics = computeConversationContextMetrics();
+    const q = (sel) => bar.querySelector(sel);
+
+    const mText = rt.effortLabel ? `${rt.modelLabel} · ${rt.effortLabel}` : rt.modelLabel;
+    const mTxtEl = q('.op-tel-model-txt');
+    if (mTxtEl && mTxtEl.textContent !== mText) mTxtEl.textContent = mText;
+
+    const warnAttr = (rem) => (rem <= 15 ? '2' : rem <= 35 ? '1' : '');
+    const setQuota = (chipSel, valSel, detailSel, qObj) => {
+      const chip = q(chipSel);
+      const valEl = q(valSel);
+      const detEl = q(detailSel);
+      if (!qObj) {
+        if (chip) chip.hidden = true;
+        if (detEl) detEl.textContent = '—';
+        return;
+      }
+      if (chip) {
+        chip.hidden = false;
+        const w = warnAttr(qObj.rem);
+        if (w) chip.setAttribute('data-warn', w); else chip.removeAttribute('data-warn');
+      }
+      if (valEl) valEl.textContent = `${qObj.rem}%`;
+      if (detEl) {
+        detEl.textContent = qObj.eta ? `${qObj.rem}% · ${qObj.eta}` : `${qObj.rem}%`;
+        const w = warnAttr(qObj.rem);
+        if (w) detEl.setAttribute('data-warn', w); else detEl.removeAttribute('data-warn');
+      }
+    };
+    setQuota('[data-card="five"]', '[data-tel="five"]', '[data-tel="d-five"]', rt.five);
+    setQuota('[data-card="week"]', '[data-tel="week"]', '[data-tel="d-week"]', rt.week);
+
+    const activeTps = telemetryState.streaming ? telemetryState.tps : telemetryState.latestTps;
+    const tpsStr = activeTps > 0 ? activeTps.toFixed(1) : '—';
+    const tpsEl = q('[data-tel="tps"]');
+    if (tpsEl && tpsEl.textContent !== tpsStr) tpsEl.textContent = tpsStr;
+
+    const pct = Math.min(100, Math.max(0, Math.round((metrics.ratio || 0) * 100)));
+    const ctxEl = q('[data-tel="ctx"]');
+    if (ctxEl) ctxEl.textContent = `${pct}%`;
+    const ringEl = q('[data-tel="ring"]');
+    ringEl?.style?.setProperty('--op-used-angle', `${Math.max(12, Math.round((pct / 100) * 360))}deg`);
+
+    if (!q('.op-tel-card')?.hidden) {
+      const planEl = q('[data-tel="plan"]');
+      if (planEl) planEl.textContent = rt.planType || 'ChatGPT';
+      const sumEl = q('[data-tel="summary"]');
+      if (sumEl) sumEl.textContent = `已用 ${pct}% · 剩余 ${Math.max(0, 100 - pct)}%`;
+      const tokEl = q('[data-tel="tokens"]');
+      if (tokEl) tokEl.textContent = `${formatTokCompact(metrics.tokens)} / ${formatTokCompact(metrics.maxTokens)} tok`;
+      const fillEl = q('[data-tel="fill"]');
+      if (fillEl) fillEl.style.width = `${Math.max(2, pct)}%`;
+      const dMod = q('[data-tel="d-model"]');
+      if (dMod) dMod.textContent = mText;
+      const dSpd = q('[data-tel="d-speed"]');
+      if (dSpd) {
+        const sPart = activeTps > 0 ? `${activeTps.toFixed(1)} tok/s` : '待采样';
+        const ttftPart = telemetryState.ttftSeconds > 0 ? ` · TTFT ${telemetryState.ttftSeconds.toFixed(2)}s` : '';
+        dSpd.textContent = sPart + ttftPart;
+      }
+      const dTrn = q('[data-tel="d-turns"]');
+      if (dTrn) dTrn.textContent = `${metrics.turns} 条消息 · 约 ${formatTokCompact(metrics.tokens)} tok`;
+    }
+  }
+
+  function startTelemetrySampler() {
+    if (telemetryState.timer) clearInterval(telemetryState.timer);
+    telemetryState.timer = setInterval(() => {
+      if (destroyed) return;
+      if (cfg.enabled && cfg.telemetryHudEnabled) {
+        sampleTelemetrySpeed();
+        syncTelemetryHud();
+      }
+    }, 280);
+  }
+
+  function teardownTelemetryHud() {
+    if (telemetryState.timer) {
+      clearInterval(telemetryState.timer);
+      telemetryState.timer = 0;
+    }
+    clearTimeout(telemetryState.hoverTimer);
+    clearTimeout(telemetryState.leaveTimer);
+    if (telemetryState.docClickBound && telemetryState.docClickHandler) {
+      document.removeEventListener('pointerdown', telemetryState.docClickHandler, true);
+      telemetryState.docClickBound = false;
+      telemetryState.docClickHandler = null;
+    }
+    try { document.getElementById(IDS.telemetryBar)?.remove?.(); } catch {}
+    telemetryState.barEl = null;
+  }
+
+  /**
+   * 卸载并清理模型菜单内挂载的水晶裂纹棱镜滑块渲染器与观察器
+   */
+  function teardownEffortSlider() {
+    if (effortSliderState.raf) {
+      cancelAnimationFrame(effortSliderState.raf);
+      effortSliderState.raf = 0;
+    }
+    try { effortSliderState.obs?.disconnect?.(); } catch {}
+    effortSliderState.obs = null;
+    if (typeof effortSliderState.cleanup === 'function') {
+      try { effortSliderState.cleanup(); } catch {}
+      effortSliderState.cleanup = null;
+    }
+    try { effortSliderState.inst?.dispose?.(); } catch {}
+    effortSliderState.inst = null;
+    if (effortSliderState.sliderWrap) {
+      try {
+        effortSliderState.sliderWrap.classList.remove('op-effort-skinned');
+        effortSliderState.sliderWrap.closest?.('[role="menu"]')?.querySelectorAll?.('.op-effort-menu-lbl')?.forEach((el) => el.remove());
+      } catch {}
+    }
+    try { effortSliderState.canvasEl?.remove?.(); } catch {}
+    effortSliderState.sliderWrap = null;
+    effortSliderState.trackEl = null;
+    effortSliderState.canvasEl = null;
+    effortSliderState.lastFill = -1;
+    effortSliderState.lastValNow = '';
+  }
+
+  /**
+   * 挂载模型菜单「推理等级」写实水晶裂纹棱镜滑块覆层（无损复用 ChatGPT 原生 Radix Slider 状态与拖动事件）
+   */
+  function syncEffortSliderInMenu() {
+    if (!cfg.enabled || !cfg.effortSliderEnabled) {
+      teardownEffortSlider();
+      return;
+    }
+
+    const sliderWrap = document.querySelector('[role="menu"][data-state="open"] [data-model-picker-power-slider]');
+    if (!sliderWrap || !sliderWrap.isConnected) {
+      if (effortSliderState.sliderWrap) teardownEffortSlider();
+      return;
+    }
+
+    const track = sliderWrap.querySelector('[class*="Track-"]');
+    const roleSlider = sliderWrap.querySelector('[role="slider"]');
+    if (!track || !roleSlider) return;
+
+    // 菜单左侧补充「推理等级」标题提示（保留原版右侧切模型按钮完整可点）
+    const viewControls = sliderWrap.closest('[class*="ViewPanel-"]')?.querySelector('[class*="ViewControls-"][data-effort-header="true"]');
+    if (viewControls && !viewControls.querySelector('.op-effort-menu-lbl')) {
+      const lbl = document.createElement('span');
+      lbl.className = 'op-effort-menu-lbl';
+      lbl.setAttribute('data-ag-owned', '1');
+      lbl.textContent = '推理等级';
+      viewControls.prepend(lbl);
+    }
+
+    if (effortSliderState.trackEl === track && effortSliderState.inst && effortSliderState.canvasEl?.isConnected) {
+      return;
+    }
+
+    teardownEffortSlider();
+    sliderWrap.classList.add('op-effort-skinned');
+    effortSliderState.sliderWrap = sliderWrap;
+    effortSliderState.trackEl = track;
+
+    const cv = document.createElement('canvas');
+    cv.className = 'op-effort-crystal-cv';
+    cv.setAttribute('aria-hidden', 'true');
+    cv.setAttribute('data-ag-owned', '1');
+    track.prepend(cv);
+    effortSliderState.canvasEl = cv;
+
+    const readFillRatio = () => {
+      try {
+        const tr = track.getBoundingClientRect();
+        const th = roleSlider.getBoundingClientRect();
+        if (tr.width > 12 && th.width > 4) {
+          const cx = th.left + th.width * 0.5;
+          return Math.max(0.05, Math.min(0.98, (cx - tr.left) / tr.width));
+        }
+        const vmin = Number(roleSlider.getAttribute('aria-valuemin') || 0);
+        const vmax = Number(roleSlider.getAttribute('aria-valuemax') || 2);
+        const vnow = Number(roleSlider.getAttribute('aria-valuenow') || 2);
+        const span = Math.max(1, vmax - vmin);
+        const norm = Math.max(0, Math.min(1, (vnow - vmin) / span));
+        const w = tr.width || 240;
+        return Math.max(0.05, Math.min(0.98, (14 + (w - 28) * norm) / w));
+      } catch {
+        return 0.72;
+      }
+    };
+
+    const core = G.__agCrystalPrismCore;
+    if (!core || typeof core.mountCrystalPrismBar !== 'function') return;
+
+    try {
+      effortSliderState.inst = core.mountCrystalPrismBar(cv, {
+        reduceMotion: cfg.motionLevel === 'off',
+        getState: () => {
+          const pal = getActivePalette();
+          return {
+            isDark: pal.isDark,
+            prismStrength: 1,
+            accentTone: resolveAccentTone(),
+            ambientIntensity: Math.min(1, Math.max(0.25, (Number(cfg.auraIntensity) || 100) / 100)),
+            reduceMotion: cfg.motionLevel === 'off',
+            hideLock: true,
+            fillRatio: readFillRatio(),
+          };
+        },
+      });
+    } catch {
+      effortSliderState.inst = null;
+      return;
+    }
+
+    if (!effortSliderState.inst) return;
+    effortSliderState.lastValNow = roleSlider.getAttribute('aria-valuenow') || '';
+    try { effortSliderState.inst.wake?.(); } catch {}
+
+    const stepLoop = (now) => {
+      effortSliderState.raf = 0;
+      if (destroyed || !effortSliderState.inst || !cv.isConnected || !sliderWrap.isConnected) {
+        teardownEffortSlider();
+        return;
+      }
+      const dt = effortSliderState.lastMs > 0 ? Math.min(0.05, Math.max(0.002, (now - effortSliderState.lastMs) / 1000)) : 0.016;
+      effortSliderState.lastMs = now;
+      if (effortSliderState.ptrX > -1000) {
+        try { effortSliderState.inst.setPointerClient?.(effortSliderState.ptrX, effortSliderState.ptrY); } catch {}
+      }
+      try { effortSliderState.inst.step?.(dt); } catch {}
+      if (!document.hidden && cfg.motionLevel !== 'off') {
+        effortSliderState.raf = requestAnimationFrame(stepLoop);
+      }
+    };
+    effortSliderState.lastMs = performance.now();
+    effortSliderState.raf = requestAnimationFrame(stepLoop);
+
+    const onMenuPtrMove = (ev) => {
+      effortSliderState.ptrX = ev.clientX;
+      effortSliderState.ptrY = ev.clientY;
+      try { effortSliderState.inst?.setPointerClient?.(ev.clientX, ev.clientY); } catch {}
+      if (!effortSliderState.raf) {
+        effortSliderState.lastMs = performance.now();
+        effortSliderState.raf = requestAnimationFrame(stepLoop);
+      }
+    };
+    sliderWrap.addEventListener('pointermove', onMenuPtrMove, { passive: true });
+    sliderWrap.addEventListener('pointerdown', onMenuPtrMove, { passive: true });
+    effortSliderState.cleanup = () => {
+      sliderWrap.removeEventListener('pointermove', onMenuPtrMove);
+      sliderWrap.removeEventListener('pointerdown', onMenuPtrMove);
+    };
+
+    // 监听档位变更：唤醒水晶扫光并联动桌宠切换特效 + 刷新底部模型胶囊文字
+    if (typeof MutationObserver === 'function') {
+      effortSliderState.obs = new MutationObserver(() => {
+        const curVal = roleSlider.getAttribute('aria-valuenow') || '';
+        if (curVal !== effortSliderState.lastValNow) {
+          effortSliderState.lastValNow = curVal;
+          try { effortSliderState.inst?.wake?.(); } catch {}
+          try {
+            const tier = curVal === '2' ? 'high' : curVal === '1' ? 'medium' : 'low';
+            mascotHandle?.notify?.('effort-tier', { tier });
+          } catch {}
+          setTimeout(() => {
+            runtimeDataCache.at = 0;
+            syncTelemetryHud();
+          }, 40);
+        }
+      });
+      effortSliderState.obs.observe(roleSlider, { attributes: true, attributeFilter: ['aria-valuenow'] });
+    }
+  }
+
+  /**
    * 统一节流 DOM 观察器：
    * 1) 无论皮肤是否启用，始终守护 #op-chatgpt-style 与常驻 Prism DIY 控制入口不被 React 销毁；
-   * 2) 仅在 cfg.enabled 开启时扫描气泡/弹窗并同步宠物与液位瓶指标。
+   * 2) 仅在 cfg.enabled 开启时扫描气泡/弹窗并同步宠物、液位瓶、底部遥测与水晶推理滑块。
    */
   function startDomObserver() {
     boxSyncObserver?.disconnect?.();
@@ -2148,6 +2996,8 @@
           syncPrismBoxes();
           positionMascotStage();
           computeConversationContextMetrics();
+          syncTelemetryHud();
+          syncEffortSliderInMenu();
         }
       }, 90);
     };
@@ -2156,19 +3006,32 @@
       boxSyncObserver = new MutationObserver((mutations) => {
         if (destroyed) return;
         let needScan = false;
+        let checkEffortNow = false;
         const me = cfg.enabled && cfg.springMotionEnabled && cfg.motionLevel !== 'off' ? G.__agMotionEngine : null;
         for (const m of mutations) {
+          if (m.type === 'attributes') {
+            if (m.attributeName === 'data-state' || m.attributeName === 'data-active') {
+              checkEffortNow = true;
+            }
+            continue;
+          }
           if (m.type === 'childList') {
             for (const removed of m.removedNodes || []) {
-              if (removed?.id === IDS.fab || removed?.id === IDS.drawer || removed?.id === IDS.style) {
+              if (removed?.id === IDS.fab || removed?.id === IDS.drawer || removed?.id === IDS.style || removed?.id === IDS.telemetryBar) {
                 needScan = true;
+              }
+              if (removed?.querySelector?.('[data-model-picker-power-slider]')) {
+                checkEffortNow = true;
               }
             }
           }
           if (m.type !== 'childList' || !m.addedNodes?.length) continue;
           for (const node of m.addedNodes) {
             if (node.nodeType !== 1) continue;
-            if (node.id?.startsWith?.('op-chatgpt-') || node.classList?.contains?.('ag-cs-prism-rim-cv')) continue;
+            if (node.id?.startsWith?.('op-chatgpt-') || node.classList?.contains?.('ag-cs-prism-rim-cv') || node.classList?.contains?.('op-effort-crystal-cv')) continue;
+            if (node.matches?.('[role="menu"], [data-model-picker-power-slider]') || node.querySelector?.('[data-model-picker-power-slider]')) {
+              checkEffortNow = true;
+            }
             needScan = true;
             if (me && typeof me.spring === 'function') {
               const targetCard = node.matches?.('[data-user-message-bubble], [data-local-conversation-final-assistant]')
@@ -2190,10 +3053,35 @@
             }
           }
         }
+        if (checkEffortNow && cfg.enabled) {
+          queueMicrotask(() => { if (!destroyed) syncEffortSliderInMenu(); });
+        }
         if (needScan) scheduleScan();
       });
-      boxSyncObserver.observe(document.body, { childList: true, subtree: true });
+      boxSyncObserver.observe(document.body, {
+        childList: true,
+        subtree: true,
+        attributes: true,
+        attributeFilter: ['data-state', 'data-active'],
+      });
     }
+
+    // 用户点击模型/推理切换按钮后多阶段快速探测，确保菜单动画一帧内即刻挂载水晶滑块
+    const onEffortTriggerKick = (e) => {
+      if (!cfg.enabled || !cfg.effortSliderEnabled) return;
+      if (e.target?.closest?.('button[data-selected-reasoning-effort], .op-tel-model-btn, [data-model-picker-view-toggle]')) {
+        queueMicrotask(() => { if (!destroyed) syncEffortSliderInMenu(); });
+        for (const ms of [25, 80, 160, 320]) {
+          setTimeout(() => { if (!destroyed) syncEffortSliderInMenu(); }, ms);
+        }
+      }
+    };
+    document.addEventListener('pointerdown', onEffortTriggerKick, true);
+    document.addEventListener('click', onEffortTriggerKick, true);
+    cleanups.push(() => {
+      document.removeEventListener('pointerdown', onEffortTriggerKick, true);
+      document.removeEventListener('click', onEffortTriggerKick, true);
+    });
 
     boxSyncTimer = setInterval(() => {
       if (destroyed) return;
@@ -2204,6 +3092,8 @@
       if (cfg.enabled) {
         syncPrismBoxes();
         computeConversationContextMetrics();
+        syncTelemetryHud();
+        syncEffortSliderInMenu();
       }
     }, 1500);
   }
@@ -2459,6 +3349,8 @@
           ${rowChk('streamFadeEnabled', '流式回复文字渐显')}
           ${rowChk('smoothCaret', '输入平滑跟随光标')}
           ${rowChk('vialEnabled', '右下角 GPU 物理液位瓶')}
+          ${rowChk('effortSliderEnabled', '模型菜单水晶棱镜推理滑块')}
+          ${rowChk('telemetryHudEnabled', '底部配额 / 速率 / 上下文状态条')}
           ${rowChk('contextMenuEnabled', '黑曜石玻璃右键菜单')}
         `;
       } else if (activeTab === 'mascots') {
@@ -2578,6 +3470,8 @@
       safeRun(syncMotionEngine);
       safeRun(syncSmoothCaret);
       safeRun(syncVialWidget);
+      safeRun(syncTelemetryHud);
+      safeRun(syncEffortSliderInMenu);
       safeRun(mountContextMenu);
       safeRun(syncWallpaperLayer);
     };
@@ -2736,6 +3630,15 @@
         if (key === 'motionLevel' || key === 'springMotionEnabled') syncMotionEngine();
         if (key === 'smoothCaret') syncSmoothCaret();
         if (key === 'vialEnabled') syncVialWidget();
+        if (key === 'telemetryHudEnabled') {
+          if (cfg.telemetryHudEnabled) {
+            startTelemetrySampler();
+            syncTelemetryHud();
+          } else {
+            teardownTelemetryHud();
+          }
+        }
+        if (key === 'effortSliderEnabled') syncEffortSliderInMenu();
         if (key === 'contextMenuEnabled') mountContextMenu();
         if (key === 'palette') vialHandle?.wake?.();
       }
@@ -2887,6 +3790,8 @@
     try { prismRimCtl?.teardown?.(); } catch {}
     try { motionBinding?.unbind?.(); } catch {}
     try { smoothCaretCtl?.teardown?.(); } catch {}
+    try { teardownTelemetryHud(); } catch {}
+    try { teardownEffortSlider(); } catch {}
     if (currentWallpaperUrl) {
       try { URL.revokeObjectURL(currentWallpaperUrl); } catch {}
       currentWallpaperUrl = '';
@@ -2929,6 +3834,9 @@
     syncSmoothCaret();
     mountContextMenu();
     startDomObserver();
+    startTelemetrySampler();
+    syncTelemetryHud();
+    syncEffortSliderInMenu();
     mountControlUi();
   }
 
