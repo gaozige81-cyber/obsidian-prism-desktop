@@ -1012,6 +1012,26 @@
         box-shadow: 0 10px 30px rgba(0, 0, 0, ${pal.isDark ? '0.34' : '0.11'}), inset 0 1px 0 rgba(255, 255, 255, ${pal.isDark ? '0.08' : '0.45'}) !important;
         transition: border-color .18s ease, box-shadow .22s ease, background-color .18s ease !important;
       }
+      /* 彻底消除输入框内部按钮行的实体灰色横条，保持真毛玻璃透亮 */
+      [class*="ComposerSurface"],
+      [class*="ComposerLayoutRoot"],
+      form[data-type="unified-composer"] {
+        --composer-layout-surface-background: transparent !important;
+      }
+      [class*="ComposerSurface"] [class*="bg-(--composer-layout-surface-background)"],
+      [class*="ComposerLayoutRoot"] [class*="bg-(--composer-layout-surface-background)"],
+      [class*="ComposerLayoutFooter"] [class*="bg-(--composer-layout-surface-background)"] {
+        background: transparent !important;
+        background-color: transparent !important;
+      }
+      /* 适配 ChatGPT Work 右侧「输出 / 来源」等次级浮层面板，清除实底灰卡 */
+      .bg-surface-elevated-secondary:not(#${IDS.drawer}):not(#${IDS.telemetryCard}):not(#${IDS.ctxMenu}) {
+        background: var(--op-glass-panel) !important;
+        background-color: var(--op-glass-panel) !important;
+        backdrop-filter: blur(var(--op-glass-blur)) saturate(145%) !important;
+        -webkit-backdrop-filter: blur(var(--op-glass-blur)) saturate(145%) !important;
+        border-color: ${borderCol} !important;
+      }
       [class*="ComposerSurface"],
       [data-user-message-bubble] {
         border-radius: ${rComp}px !important;
@@ -2447,6 +2467,40 @@
   }
 
   /**
+   * 定位当前真正可见的模型/推理等级触发按钮（跳过后台非活动模式下 0x0 隐藏的重复节点）
+   */
+  function findVisibleEffortButton() {
+    const comp = findVisibleComposerSurface();
+    if (comp) {
+      for (const b of comp.querySelectorAll('button[data-selected-reasoning-effort]')) {
+        if (isVisibleRectEl(b, 12, 12)) return b;
+      }
+    }
+    let best = null;
+    let bestArea = 0;
+    for (const b of document.querySelectorAll('button[data-selected-reasoning-effort]')) {
+      try {
+        const r = b.getBoundingClientRect();
+        const cs = getComputedStyle(b);
+        if (r && r.width > 12 && r.height > 12 && cs.display !== 'none' && cs.visibility !== 'hidden') {
+          const area = r.width * r.height;
+          if (area > bestArea) {
+            best = b;
+            bestArea = area;
+          }
+        }
+      } catch {}
+    }
+    if (best) return best;
+    if (comp) {
+      for (const b of comp.querySelectorAll('button[aria-haspopup="menu"]')) {
+        if (isVisibleRectEl(b, 12, 12)) return b;
+      }
+    }
+    return document.querySelector('button[data-selected-reasoning-effort]');
+  }
+
+  /**
    * 安全读取 ChatGPT 实时运行态数据（当前模型、推理档位、5h/周配额与模型上下文上限）
    */
   function readChatGptRuntimeData(force = false) {
@@ -2468,11 +2522,9 @@
     };
 
     try {
-      const btn = document.querySelector('button[data-selected-reasoning-effort]');
+      const btn = findVisibleEffortButton();
       if (btn) {
         res.effortKey = btn.getAttribute('data-selected-reasoning-effort') || '';
-        const btnTxt = (btn.innerText || '').trim();
-        if (btnTxt) res.effortLabel = btnTxt;
         const fk = Object.keys(btn).find((k) => k.startsWith('__reactFiber'));
         let f = fk ? btn[fk] : null;
         for (let i = 0; i < 30 && f; i++) {
@@ -2486,6 +2538,10 @@
             break;
           }
           f = f.return;
+        }
+        if (!res.effortLabel) {
+          const firstLine = (btn.innerText || '').trim().split(/\r?\n/)[0] || res.effortKey;
+          if (firstLine) res.effortLabel = firstLine;
         }
       }
 
@@ -2678,10 +2734,26 @@
       modelBtn?.addEventListener('click', (e) => {
         e.preventDefault();
         e.stopPropagation();
-        const nativeBtn = document.querySelector('button[data-selected-reasoning-effort]');
+        const nativeBtn = findVisibleEffortButton();
         if (nativeBtn) {
-          nativeBtn.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, cancelable: true, button: 0, pointerType: 'mouse' }));
+          const r = nativeBtn.getBoundingClientRect();
+          const cx = Math.round(r.left + r.width * 0.5);
+          const cy = Math.round(r.top + r.height * 0.5);
+          const evBase = { bubbles: true, cancelable: true, view: G, button: 0, clientX: cx, clientY: cy };
+          nativeBtn.dispatchEvent(new PointerEvent('pointerdown', { ...evBase, buttons: 1, pointerId: 1, isPrimary: true, pointerType: 'mouse' }));
+          nativeBtn.dispatchEvent(new MouseEvent('mousedown', { ...evBase, buttons: 1 }));
+          nativeBtn.dispatchEvent(new PointerEvent('pointerup', { ...evBase, buttons: 0, pointerId: 1, isPrimary: true, pointerType: 'mouse' }));
+          nativeBtn.dispatchEvent(new MouseEvent('mouseup', { ...evBase, buttons: 0 }));
           nativeBtn.click();
+          setTimeout(() => {
+            if (destroyed) return;
+            const opened = nativeBtn.getAttribute('aria-expanded') === 'true' || document.querySelector('[role="menu"][data-state="open"]');
+            if (!opened) {
+              document.dispatchEvent(new KeyboardEvent('keydown', { key: 'M', code: 'KeyM', ctrlKey: true, shiftKey: true, bubbles: true, cancelable: true }));
+              document.dispatchEvent(new KeyboardEvent('keyup', { key: 'M', code: 'KeyM', ctrlKey: true, shiftKey: true, bubbles: true, cancelable: true }));
+            }
+            syncEffortSliderInMenu();
+          }, 60);
         }
       });
 
