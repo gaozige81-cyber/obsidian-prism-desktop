@@ -14,17 +14,7 @@ $ErrorActionPreference = "Stop"
 Add-Type -AssemblyName System.Windows.Forms, System.Drawing
 
 # ==============================================================================
-# 单实例互斥锁：防止托盘重复启动多个图标
-# ==============================================================================
-$script:MutexCreated = $false
-$script:Mutex = New-Object System.Threading.Mutex($true, "Local\ObsidianPrismChatGptTray", [ref]$script:MutexCreated)
-if (-not $script:MutexCreated) {
-    if ($script:Mutex) { $script:Mutex.Dispose() }
-    exit 0
-}
-
-# ==============================================================================
-# 基础路径与持久化状态初始化
+# 基础路径与日志工具（优先初始化，用于桌面安全防呆检查）
 # ==============================================================================
 $script:ScriptsDir = $PSScriptRoot
 $script:ProjectRoot = Split-Path $script:ScriptsDir -Parent
@@ -39,23 +29,6 @@ $script:RunRegName = "ObsidianPrismChatGptTray"
 $script:CdpPort = 9341
 
 New-Item -ItemType Directory -Path $script:StateDir -Force | Out-Null
-
-$script:Settings = [ordered]@{
-    # 默认开启自动接管：从任务栏原版图标或自动更新重启时无需手动点通知即可自动恢复棱镜
-    autoTakeover         = $true
-    autostartInitialized = $false
-}
-$script:HandledUnprismKey = $null
-$script:LastLaunchAt = [DateTime]::MinValue
-$script:BalloonAction = "none"
-$script:NotifyIcon = $null
-$script:ContextMenu = $null
-$script:MenuAutoTakeover = $null
-$script:MenuAutostart = $null
-$script:PollTimer = $null
-$script:CustomIcon = $null
-$script:BoldFont = $null
-$script:LastStatusLabel = ""
 
 function Write-TrayLog {
     <#
@@ -76,6 +49,83 @@ function Write-TrayLog {
         # 忽略日志写入异常，避免影响托盘主循环
     }
 }
+
+function Get-CurrentWin32DesktopName {
+    <#
+    .SYNOPSIS
+        获取当前线程所属 Win32 桌面名称；非 Default 交互桌面（如隔离 exebox）禁止启动托盘
+    #>
+    try {
+        if (-not ("OpPrismTrayDesktopGuard" -as [type])) {
+            Add-Type -TypeDefinition @'
+using System;
+using System.Text;
+using System.Runtime.InteropServices;
+
+public static class OpPrismTrayDesktopGuard {
+    [DllImport("kernel32.dll")]
+    private static extern uint GetCurrentThreadId();
+
+    [DllImport("user32.dll")]
+    private static extern IntPtr GetThreadDesktop(uint dwThreadId);
+
+    [DllImport("user32.dll", CharSet = CharSet.Unicode)]
+    private static extern bool GetUserObjectInformation(IntPtr hObj, int nIndex, byte[] pvInfo, int nLength, out int lpnLengthNeeded);
+
+    // UOI_NAME = 2：返回当前线程所属 Win32 桌面名（正常交互桌面为 "Default"）
+    public static string GetCurrentDesktopName() {
+        IntPtr hDesk = GetThreadDesktop(GetCurrentThreadId());
+        if (hDesk == IntPtr.Zero) return "";
+        byte[] buf = new byte[512];
+        int need = 0;
+        if (GetUserObjectInformation(hDesk, 2, buf, buf.Length, out need) && need >= 2) {
+            return Encoding.Unicode.GetString(buf, 0, need - 2).TrimEnd('\0');
+        }
+        return "";
+    }
+}
+'@
+        }
+        return [OpPrismTrayDesktopGuard]::GetCurrentDesktopName()
+    } catch {
+        return ""
+    }
+}
+
+# 安全防呆：若当前处于非默认交互桌面（例如隔离虚拟桌面 exebox-*），立即拒绝启动，
+# 防止托盘把用户的 ChatGPT 重启进不可见桌面导致“点不开”假死。
+$script:CurrentDesktopName = Get-CurrentWin32DesktopName
+if (-not [string]::IsNullOrWhiteSpace($script:CurrentDesktopName) -and -not $script:CurrentDesktopName.Equals("Default", [System.StringComparison]::OrdinalIgnoreCase)) {
+    Write-TrayLog "当前处于非默认交互桌面 ($($script:CurrentDesktopName))，拒绝启动托盘守卫以避免将 ChatGPT 重启到不可见桌面"
+    exit 0
+}
+
+# ==============================================================================
+# 单实例互斥锁：防止托盘重复启动多个图标
+# ==============================================================================
+$script:MutexCreated = $false
+$script:Mutex = New-Object System.Threading.Mutex($true, "Local\ObsidianPrismChatGptTray", [ref]$script:MutexCreated)
+if (-not $script:MutexCreated) {
+    if ($script:Mutex) { $script:Mutex.Dispose() }
+    exit 0
+}
+
+$script:Settings = [ordered]@{
+    # 默认开启自动接管：从任务栏原版图标或自动更新重启时无需手动点通知即可自动恢复棱镜
+    autoTakeover         = $true
+    autostartInitialized = $false
+}
+$script:HandledUnprismKey = $null
+$script:LastLaunchAt = [DateTime]::MinValue
+$script:BalloonAction = "none"
+$script:NotifyIcon = $null
+$script:ContextMenu = $null
+$script:MenuAutoTakeover = $null
+$script:MenuAutostart = $null
+$script:PollTimer = $null
+$script:CustomIcon = $null
+$script:BoldFont = $null
+$script:LastStatusLabel = ""
 
 function Load-TraySettings {
     <#
