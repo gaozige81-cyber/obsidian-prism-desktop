@@ -76,6 +76,14 @@ New-Item -ItemType Directory -Force -Path $StageDesktop, $StageExt, $StageChatGp
 try {
     # 组装桌面端绿色整合包（严禁包含任何 state/ 或 userdata/ 个人数据）
     Copy-Item $BuiltExe $StageDesktop -Force
+    $AppConfigPath = Join-Path $DesktopRoot "ObsidianPrismGlobal.exe.config"
+    if (Test-Path $AppConfigPath) {
+        Copy-Item $AppConfigPath $StageDesktop -Force
+    }
+    $LaunchBatPath = Join-Path $DesktopRoot "Launch-ObsidianPrism.bat"
+    if (Test-Path $LaunchBatPath) {
+        Copy-Item $LaunchBatPath $StageDesktop -Force
+    }
     Copy-Item (Join-Path $ResolvedDllDir "Microsoft.Web.WebView2.Core.dll") $StageDesktop -Force
     Copy-Item (Join-Path $ResolvedDllDir "Microsoft.Web.WebView2.WinForms.dll") $StageDesktop -Force
     Copy-Item (Join-Path $ResolvedDllDir "WebView2Loader.dll") $StageDesktop -Force

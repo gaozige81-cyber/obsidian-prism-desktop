@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Diagnostics;
 using System.Drawing;
 using System.IO;
+using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
 using System.Text;
 using System.Threading;
@@ -446,11 +447,16 @@ namespace ObsidianPrismGlobal
         private long _lastUiaLogTicks = 0;
         private readonly Thread _uiaThread;
 
-        public GlobalOverlayForm(string baseDir)
+        public GlobalOverlayForm(string baseDir) : this(baseDir, baseDir)
+        {
+        }
+
+        public GlobalOverlayForm(string baseDir, string dataRoot)
         {
             _baseDir = baseDir;
-            _stateDir = Path.Combine(_baseDir, "state");
-            _userDataDir = Path.Combine(_baseDir, "userdata");
+            string effectiveDataRoot = string.IsNullOrEmpty(dataRoot) ? baseDir : dataRoot;
+            _stateDir = Path.Combine(effectiveDataRoot, "state");
+            _userDataDir = Path.Combine(effectiveDataRoot, "userdata");
             _logPath = Path.Combine(_stateDir, "global-prism.log");
             _hostCfgPath = Path.Combine(_stateDir, "host-config.json");
             _origWallpaperBackupPath = Path.Combine(_stateDir, "orig-wallpaper.txt");
@@ -886,6 +892,7 @@ namespace ObsidianPrismGlobal
         {
             try
             {
+                LogMessage(string.Format("初始化 WebView2 环境: baseDir={0}, stateDir={1}, userDataDir={2}", _baseDir, _stateDir, _userDataDir));
                 CoreWebView2Environment env = await CoreWebView2Environment.CreateAsync(null, _userDataDir, null);
                 _sharedEnv = env;
                 await _webView.EnsureCoreWebView2Async(env);
@@ -899,6 +906,12 @@ namespace ObsidianPrismGlobal
                 core.SetVirtualHostNameToFolderMapping(
                     "prism.global",
                     _baseDir,
+                    CoreWebView2HostResourceAccessKind.Allow
+                );
+                // 单独映射可写状态目录，确保只读安装目录下回退到 LocalAppData 时也能正常访问揭幕壁纸
+                core.SetVirtualHostNameToFolderMapping(
+                    "prism.state",
+                    _stateDir,
                     CoreWebView2HostResourceAccessKind.Allow
                 );
 
@@ -1009,7 +1022,7 @@ namespace ObsidianPrismGlobal
             {
                 if (_backdropForm == null || _backdropForm.IsDisposed)
                 {
-                    _backdropForm = new DesktopBackdropForm(_baseDir, (msg) => LogMessage(msg));
+                    _backdropForm = new DesktopBackdropForm(_baseDir, _stateDir, (msg) => LogMessage(msg));
                     _backdropForm.WebReady += (s, ev) =>
                     {
                         try
@@ -1580,7 +1593,7 @@ namespace ObsidianPrismGlobal
             if (string.IsNullOrEmpty(_hostCfg.revealWallpaperFile)) return "";
             string full = Path.Combine(_stateDir, _hostCfg.revealWallpaperFile);
             if (!File.Exists(full)) return "";
-            return string.Format("https://prism.global/state/{0}?v={1}", _hostCfg.revealWallpaperFile, _revealVersionTicks);
+            return string.Format("https://prism.state/{0}?v={1}", _hostCfg.revealWallpaperFile, _revealVersionTicks);
         }
 
         private void DeleteOldRevealWallpapers()
@@ -2715,6 +2728,7 @@ namespace ObsidianPrismGlobal
         private static extern int DwmExtendFrameIntoClientArea(IntPtr hWnd, ref MARGINS pMarInset);
 
         private readonly string _baseDir;
+        private readonly string _stateDir;
         private readonly Action<string> _logger;
         private readonly WebView2 _webView;
         private bool _webInitStarted = false;
@@ -2736,9 +2750,10 @@ namespace ObsidianPrismGlobal
         public int DesktopOriginX { get { return _desktopOriginX; } }
         public int DesktopOriginY { get { return _desktopOriginY; } }
 
-        public DesktopBackdropForm(string baseDir, Action<string> logger)
+        public DesktopBackdropForm(string baseDir, string stateDir, Action<string> logger)
         {
             _baseDir = baseDir;
+            _stateDir = string.IsNullOrEmpty(stateDir) ? Path.Combine(baseDir, "state") : stateDir;
             _logger = logger;
 
             Rectangle monBounds = Screen.PrimaryScreen.Bounds;
@@ -2810,6 +2825,11 @@ namespace ObsidianPrismGlobal
                 core.SetVirtualHostNameToFolderMapping(
                     "prism.global",
                     _baseDir,
+                    CoreWebView2HostResourceAccessKind.Allow
+                );
+                core.SetVirtualHostNameToFolderMapping(
+                    "prism.state",
+                    _stateDir,
                     CoreWebView2HostResourceAccessKind.Allow
                 );
 
@@ -3091,49 +3111,274 @@ namespace ObsidianPrismGlobal
             catch { try { SetProcessDPIAware(); } catch { } }
         }
 
+        /// <summary>
+        /// 写入启动阶段崩溃日志（优先写入数据目录 state，无权限时自动回退至 LocalAppData）
+        /// </summary>
+        private static string WriteStartupCrashLog(string dataRoot, string title, string detail)
+        {
+            string line = string.Format("[{0}] [{1}] {2}{3}", DateTime.Now.ToString("o"), title, detail, Environment.NewLine);
+            List<string> candidates = new List<string>();
+            if (!string.IsNullOrEmpty(dataRoot))
+            {
+                candidates.Add(Path.Combine(dataRoot, "state", "startup-crash.log"));
+            }
+            string localApp = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
+            if (!string.IsNullOrEmpty(localApp))
+            {
+                candidates.Add(Path.Combine(localApp, "ObsidianPrismGlobal", "startup-crash.log"));
+            }
+
+            for (int i = 0; i < candidates.Count; i++)
+            {
+                try
+                {
+                    string path = candidates[i];
+                    string dir = Path.GetDirectoryName(path);
+                    if (!string.IsNullOrEmpty(dir)) Directory.CreateDirectory(dir);
+                    File.AppendAllText(path, line, Encoding.UTF8);
+                    return path;
+                }
+                catch { }
+            }
+            return "";
+        }
+
+        /// <summary>
+        /// 解析可写的状态与缓存根目录（优先使用程序同级目录；若处于 Program Files 等只读目录则回退至 LocalAppData）
+        /// </summary>
+        private static string ResolveWritableDataRoot(string baseDir)
+        {
+            try
+            {
+                string stateDir = Path.Combine(baseDir, "state");
+                Directory.CreateDirectory(stateDir);
+                string probe = Path.Combine(stateDir, ".write-test");
+                File.WriteAllText(probe, "ok", Encoding.UTF8);
+                File.Delete(probe);
+                return baseDir;
+            }
+            catch
+            {
+                string localApp = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
+                string fallback = Path.Combine(string.IsNullOrEmpty(localApp) ? baseDir : localApp, "ObsidianPrismGlobal");
+                try { Directory.CreateDirectory(Path.Combine(fallback, "state")); } catch { }
+                return fallback;
+            }
+        }
+
+        /// <summary>
+        /// 启动前自检必需运行时 DLL 与前端资源文件是否完整解压
+        /// </summary>
+        private static bool CheckRequiredFiles(string baseDir, out List<string> missing)
+        {
+            string[] required = new string[]
+            {
+                "Microsoft.Web.WebView2.Core.dll",
+                "Microsoft.Web.WebView2.WinForms.dll",
+                "WebView2Loader.dll",
+                @"src\global-overlay.html",
+                @"src\global-client.js",
+                @"vendor\ripple-core.js"
+            };
+            missing = new List<string>();
+            for (int i = 0; i < required.Length; i++)
+            {
+                string full = Path.Combine(baseDir, required[i]);
+                if (!File.Exists(full))
+                {
+                    missing.Add(required[i]);
+                }
+            }
+            return missing.Count == 0;
+        }
+
+        /// <summary>
+        /// 检测本机是否已安装 Microsoft Edge WebView2 Runtime（遍历官方注册表路径）
+        /// </summary>
+        private static bool IsWebView2RuntimeInstalled()
+        {
+            string subKey = @"SOFTWARE\Microsoft\EdgeUpdate\Clients\{F3017226-FE2A-4295-8BDF-00C3A9A7E4C5}";
+            string wowSubKey = @"SOFTWARE\WOW6432Node\Microsoft\EdgeUpdate\Clients\{F3017226-FE2A-4295-8BDF-00C3A9A7E4C5}";
+            try
+            {
+                using (RegistryKey k1 = Registry.LocalMachine.OpenSubKey(wowSubKey, false))
+                {
+                    string pv = k1 != null ? Convert.ToString(k1.GetValue("pv")) : "";
+                    if (!string.IsNullOrEmpty(pv) && pv != "0.0.0.0") return true;
+                }
+            }
+            catch { }
+            try
+            {
+                using (RegistryKey k2 = Registry.LocalMachine.OpenSubKey(subKey, false))
+                {
+                    string pv = k2 != null ? Convert.ToString(k2.GetValue("pv")) : "";
+                    if (!string.IsNullOrEmpty(pv) && pv != "0.0.0.0") return true;
+                }
+            }
+            catch { }
+            try
+            {
+                using (RegistryKey k3 = Registry.CurrentUser.OpenSubKey(@"Software\Microsoft\EdgeUpdate\Clients\{F3017226-FE2A-4295-8BDF-00C3A9A7E4C5}", false))
+                {
+                    string pv = k3 != null ? Convert.ToString(k3.GetValue("pv")) : "";
+                    if (!string.IsNullOrEmpty(pv) && pv != "0.0.0.0") return true;
+                }
+            }
+            catch { }
+            return false;
+        }
+
+        /// <summary>
+        /// 弹出可读中文错误提示并记录崩溃日志，彻底消除静默闪退
+        /// </summary>
+        private static void ShowFatalDialog(string dataRoot, string title, Exception ex)
+        {
+            string detail = ex != null ? ex.ToString() : "未知异常";
+            string logFile = WriteStartupCrashLog(dataRoot, title, detail);
+
+            StringBuilder sb = new StringBuilder();
+            sb.AppendLine("Obsidian Prism Global 启动遇到问题：");
+            sb.AppendLine();
+
+            if (ex is FileLoadException || ex is NotSupportedException)
+            {
+                sb.AppendLine("原因：核心依赖库被 Windows 安全机制锁定，无法加载。");
+                sb.AppendLine("解决办法：");
+                sb.AppendLine("1. 双击同目录下的 Launch-ObsidianPrism.bat 一键解除锁定并启动；");
+                sb.AppendLine("2. 或右键下载的 ZIP 压缩包 -> 属性 -> 勾选“解除锁定”后重新解压。");
+            }
+            else if (ex is BadImageFormatException)
+            {
+                sb.AppendLine("原因：系统架构不匹配，本程序仅支持 64 位 (x64) Windows 10/11。");
+            }
+            else
+            {
+                sb.AppendLine(ex != null ? ex.Message : title);
+            }
+
+            if (!string.IsNullOrEmpty(logFile))
+            {
+                sb.AppendLine();
+                sb.AppendLine("详细日志已保存至：");
+                sb.AppendLine(logFile);
+            }
+
+            try
+            {
+                MessageBox.Show(sb.ToString(), "Obsidian Prism Global - " + title, MessageBoxButtons.OK, MessageBoxIcon.Error);
+            }
+            catch { }
+        }
+
+        /// <summary>
+        /// 延迟 JIT 创建主窗体，确保 Main() 在预检和异常捕获器就位后再触发 WebView2 程序集解析
+        /// </summary>
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        private static void RunOverlayApp(string baseDir, string dataRoot, EventWaitHandle wakeEvent)
+        {
+            GlobalOverlayForm form = new GlobalOverlayForm(baseDir, dataRoot);
+
+            // 后台监听桌面图标二次双击唤醒信号，打开控制中心
+            Thread wakeThread = new Thread(() =>
+            {
+                while (!form.IsDisposed)
+                {
+                    if (wakeEvent.WaitOne(1000))
+                    {
+                        try
+                        {
+                            if (!form.IsDisposed && form.IsHandleCreated)
+                            {
+                                form.BeginInvoke((Action)(() => form.OpenOrTogglePanelFromWake()));
+                            }
+                        }
+                        catch { }
+                    }
+                }
+            });
+            wakeThread.IsBackground = true;
+            wakeThread.Start();
+
+            Application.Run(form);
+        }
+
         [STAThread]
         private static void Main()
         {
             Environment.SetEnvironmentVariable("WEBVIEW2_DEFAULT_BACKGROUND_COLOR", "0");
             EnableHighDpi();
 
-            bool createdNew;
-            using (EventWaitHandle wakeEvent = new EventWaitHandle(false, EventResetMode.AutoReset, "Local\\ObsidianPrismGlobalWakeEvent", out createdNew))
+            Application.EnableVisualStyles();
+            Application.SetCompatibleTextRenderingDefault(false);
+
+            string baseDir = AppDomain.CurrentDomain.BaseDirectory;
+            string dataRoot = baseDir;
+
+            Application.SetUnhandledExceptionMode(UnhandledExceptionMode.CatchException);
+            Application.ThreadException += (s, ev) =>
             {
-                if (!createdNew)
+                ShowFatalDialog(dataRoot, "界面线程异常", ev.Exception);
+            };
+            AppDomain.CurrentDomain.UnhandledException += (s, ev) =>
+            {
+                Exception ex = ev.ExceptionObject as Exception;
+                ShowFatalDialog(dataRoot, "未捕获异常", ex ?? new Exception(Convert.ToString(ev.ExceptionObject)));
+            };
+
+            try
+            {
+                List<string> missing;
+                if (!CheckRequiredFiles(baseDir, out missing))
                 {
-                    wakeEvent.Set();
+                    string msg = string.Format(
+                        "缺少必要的程序文件（共 {0} 项）：\n- {1}\n\n请先将整个 ZIP 压缩包完整解压到普通文件夹后再运行，不要在压缩包内直接双击，也不要只复制单个 .exe 文件。\n\n当前启动目录：{2}",
+                        missing.Count,
+                        string.Join("\n- ", missing.ToArray()),
+                        baseDir
+                    );
+                    WriteStartupCrashLog(dataRoot, "文件不完整", msg);
+                    MessageBox.Show(msg, "Obsidian Prism Global - 无法启动", MessageBoxButtons.OK, MessageBoxIcon.Warning);
                     return;
                 }
 
-                Application.EnableVisualStyles();
-                Application.SetCompatibleTextRenderingDefault(false);
-
-                string baseDir = AppDomain.CurrentDomain.BaseDirectory;
-                GlobalOverlayForm form = new GlobalOverlayForm(baseDir);
-
-                // 后台监听桌面图标二次双击唤醒信号，打开控制中心
-                Thread wakeThread = new Thread(() =>
+                if (!IsWebView2RuntimeInstalled())
                 {
-                    while (!form.IsDisposed)
+                    WriteStartupCrashLog(dataRoot, "缺少 WebView2 Runtime", "注册表未检测到 Microsoft Edge WebView2 运行时");
+                    DialogResult ans = MessageBox.Show(
+                        "当前电脑尚未安装 Microsoft Edge WebView2 运行时，桌面透明引擎无法启动。\n\n是否立即打开微软官方下载页面安装（安装完成后重新打开本程序即可）？",
+                        "Obsidian Prism Global - 缺少运行环境",
+                        MessageBoxButtons.YesNo,
+                        MessageBoxIcon.Information
+                    );
+                    if (ans == DialogResult.Yes)
                     {
-                        if (wakeEvent.WaitOne(1000))
+                        try
                         {
-                            try
-                            {
-                                if (!form.IsDisposed && form.IsHandleCreated)
-                                {
-                                    form.BeginInvoke((Action)(() => form.OpenOrTogglePanelFromWake()));
-                                }
-                            }
-                            catch { }
+                            Process.Start(new ProcessStartInfo("https://go.microsoft.com/fwlink/p/?LinkId=2124703") { UseShellExecute = true });
                         }
+                        catch { }
                     }
-                });
-                wakeThread.IsBackground = true;
-                wakeThread.Start();
+                    return;
+                }
 
-                Application.Run(form);
+                dataRoot = ResolveWritableDataRoot(baseDir);
+
+                bool createdNew;
+                using (EventWaitHandle wakeEvent = new EventWaitHandle(false, EventResetMode.AutoReset, "Local\\ObsidianPrismGlobalWakeEvent", out createdNew))
+                {
+                    if (!createdNew)
+                    {
+                        wakeEvent.Set();
+                        return;
+                    }
+
+                    RunOverlayApp(baseDir, dataRoot, wakeEvent);
+                }
+            }
+            catch (Exception ex)
+            {
+                ShowFatalDialog(dataRoot, "启动失败", ex);
             }
         }
     }
