@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Obsidian Prism Desktop Backdrop</title>
+  <style>
+    /* 桌面图标下层底幕画布容器：全透无交互，避免任何系统控件或滚动条干扰图标渲染 */
+    html, body {
+      margin: 0 !important;
+      padding: 0 !important;
+      width: 100vw !important;
+      height: 100vh !important;
+      overflow: hidden !important;
+      background: transparent !important;
+      pointer-events: none !important;
+      user-select: none !important;
+    }
+  </style>
+</head>
+<body>
+  <!-- 仅加载波场核心模块与桌面底幕前端驱动，极低显存与 CPU 开销 -->
+  <script src="../vendor/ripple-core.js"></script>
+  <script src="./desktop-backdrop.js"></script>
+</body>
+</html>

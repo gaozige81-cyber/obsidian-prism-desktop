@@ -1,0 +1,44 @@
+{
+  "manifest_version": 3,
+  "name": "Obsidian Prism · 全站真毛玻璃与光学套件",
+  "version": "1.0.0",
+  "description": "将黑曜石壁纸、霓虹极光与真 DOM 级毛玻璃垫在任意网页文字后面，支持 300Hz 棱镜边框闪光、四宠舞台与跨标签同步。",
+  "permissions": [
+    "storage",
+    "unlimitedStorage"
+  ],
+  "icons": {
+    "48": "icons/icon48.png",
+    "128": "icons/icon128.png"
+  },
+  "action": {
+    "default_icon": {
+      "48": "icons/icon48.png",
+      "128": "icons/icon128.png"
+    },
+    "default_title": "打开 / 收起 Obsidian Prism 网页控制中心"
+  },
+  "background": {
+    "service_worker": "src/background.js"
+  },
+  "content_scripts": [
+    {
+      "matches": [
+        "http://*/*",
+        "https://*/*"
+      ],
+      "all_frames": false,
+      "run_at": "document_idle",
+      "js": [
+        "vendor/ripple-core.js",
+        "vendor/prism-rim-canvas.js",
+        "vendor/motion-engine.js",
+        "vendor/animated-icons.js",
+        "vendor/vial-core.js",
+        "vendor/dual-mascot-rig.js",
+        "vendor/smooth-caret.js",
+        "src/prism-web-client.js"
+      ]
+    }
+  ]
+}

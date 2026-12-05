@@ -1,0 +1,1295 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=1920, initial-scale=1.0" />
+  <title>Obsidian Prism Desktop · Keynote Showcase</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body {
+      width: 1920px;
+      height: 1080px;
+      overflow: hidden;
+      background: #04050a;
+      color: #f8fafc;
+      font-family: "Microsoft YaHei Light", "Microsoft YaHei UI", "Segoe UI", sans-serif;
+      -webkit-font-smoothing: antialiased;
+      user-select: none;
+    }
+    #stage {
+      position: relative;
+      width: 1920px;
+      height: 1080px;
+      overflow: hidden;
+      background: #04050a;
+      perspective: 1600px;
+    }
+    .layer {
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+    }
+    #gl-ripple-cv, #fx-beam-cv, #overlay-fx-cv {
+      position: absolute;
+      inset: 0;
+      width: 1920px;
+      height: 1080px;
+      pointer-events: none;
+    }
+    .title-screen {
+      position: absolute;
+      inset: 0;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      pointer-events: none;
+    }
+    .h-hero {
+      font-family: "Microsoft YaHei Light", "Microsoft YaHei UI", sans-serif;
+      font-weight: 300;
+      letter-spacing: 0.03em;
+      color: #f8fafc;
+      text-shadow: 0 8px 40px rgba(0, 0, 0, 0.72), 0 0 28px rgba(124, 92, 255, 0.25);
+    }
+    .sub-italic {
+      font-family: "Georgia", "Palatino Linotype", serif;
+      font-style: italic;
+      font-weight: 400;
+      letter-spacing: 0.02em;
+      color: rgba(203, 213, 225, 0.78);
+    }
+    .grad-text {
+      background: linear-gradient(125deg, #ffffff 10%, #a5f3fc 48%, #c4b5fd 78%, #fbcfe8 100%);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+    }
+    /* 3D 桌面模拟框 */
+    #desktop-wrap {
+      position: absolute;
+      inset: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      transform-style: preserve-3d;
+    }
+    #desktop-frame {
+      position: relative;
+      width: 1680px;
+      height: 945px;
+      border-radius: 16px;
+      overflow: hidden;
+      background: #060811;
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      box-shadow: 0 40px 120px rgba(0, 0, 0, 0.85), 0 0 60px rgba(56, 189, 248, 0.12);
+      transform-origin: center center;
+    }
+    #desktop-reveal-cv {
+      position: absolute;
+      inset: 0;
+      width: 1680px;
+      height: 945px;
+      z-index: 1;
+    }
+    #desktop-icons-cv {
+      position: absolute;
+      inset: 0;
+      width: 1680px;
+      height: 945px;
+      z-index: 2;
+    }
+    #desktop-taskbar {
+      position: absolute;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      height: 44px;
+      z-index: 6;
+      background: linear-gradient(180deg, rgba(16, 22, 38, 0.78), rgba(10, 14, 24, 0.92));
+      border-top: 1px solid rgba(255, 255, 255, 0.11);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 14px;
+    }
+    .tb-icon {
+      width: 24px;
+      height: 24px;
+      border-radius: 6px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 13px;
+      font-weight: 700;
+      color: #fff;
+      box-shadow: 0 2px 8px rgba(0, 0, 0, 0.4);
+    }
+    #desktop-pets-cv {
+      position: absolute;
+      left: 0;
+      bottom: 40px;
+      width: 1680px;
+      height: 120px;
+      z-index: 8;
+    }
+    #desktop-vial-box {
+      position: absolute;
+      right: 18px;
+      bottom: 58px;
+      width: 56px;
+      height: 124px;
+      border-radius: 16px;
+      z-index: 8;
+      background: rgba(13, 16, 26, 0.65);
+      border: 1px solid rgba(255, 255, 255, 0.16);
+      box-shadow: 0 10px 28px rgba(0, 0, 0, 0.5), 0 0 20px rgba(56, 189, 248, 0.22);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    #desktop-fab-pill {
+      position: absolute;
+      right: 22px;
+      top: 22px;
+      z-index: 9;
+      padding: 7px 14px;
+      border-radius: 999px;
+      font-size: 13px;
+      font-weight: 600;
+      color: #fff;
+      background: linear-gradient(135deg, rgba(34, 211, 238, 0.85), rgba(124, 92, 255, 0.88));
+      border: 1px solid rgba(255, 255, 255, 0.35);
+      box-shadow: 0 0 24px rgba(124, 92, 255, 0.45);
+    }
+    /* 浏览器真毛玻璃示范页（S7 / S11） */
+    #browser-mock {
+      position: absolute;
+      left: 90px;
+      top: 52px;
+      right: 90px;
+      bottom: 56px;
+      border-radius: 16px;
+      overflow: hidden;
+      z-index: 4;
+      background: rgba(10, 14, 24, 0.72);
+      border: 1px solid rgba(255, 255, 255, 0.18);
+      box-shadow: 0 32px 90px rgba(0, 0, 0, 0.75);
+      display: none;
+    }
+    .glass-card {
+      background: rgba(15, 22, 38, 0.52);
+      backdrop-filter: blur(24px) saturate(165%);
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      border-radius: 14px;
+    }
+    /* 真实 GPU 液位瓶大幅特写容器 */
+    #hero-vial-scene {
+      position: absolute;
+      inset: 0;
+      display: none;
+      align-items: center;
+      justify-content: center;
+    }
+    #hero-vial-cv {
+      width: 240px;
+      height: 550px;
+      display: block;
+    }
+    #cursor-svg {
+      position: absolute;
+      width: 30px;
+      height: 36px;
+      z-index: 999;
+      pointer-events: none;
+      filter: drop-shadow(0 3px 6px rgba(0, 0, 0, 0.65));
+      display: none;
+    }
+    #fade-curtain {
+      position: absolute;
+      inset: 0;
+      background: #04050a;
+      opacity: 0;
+      z-index: 1200;
+      pointer-events: none;
+    }
+  </style>
+</head>
+<body>
+  <div id="stage">
+    <!-- 真实 WebGL2 流体波场底层 -->
+    <canvas id="gl-ripple-cv" width="1920" height="1080"></canvas>
+
+    <!-- 全景/3D 桌面及微距窗体舞台 -->
+    <div id="desktop-wrap" class="layer">
+      <div id="desktop-frame">
+        <canvas id="desktop-reveal-cv" width="1680" height="945"></canvas>
+        <canvas id="desktop-icons-cv" width="1680" height="945"></canvas>
+
+        <!-- 浏览器全站真毛玻璃演示窗口 -->
+        <div id="browser-mock"></div>
+
+        <!-- 微距/按钮/编辑器通用动态 DOM 容器 -->
+        <div id="macro-dom" style="position:absolute;inset:0;z-index:5;pointer-events:none;"></div>
+
+        <canvas id="desktop-pets-cv" width="1680" height="120"></canvas>
+        <div id="desktop-vial-box">
+          <canvas id="mini-vial-cv" width="96" height="220" style="width:48px;height:110px;"></canvas>
+        </div>
+        <div id="desktop-fab-pill">✦ Prism DIY</div>
+
+        <div id="desktop-taskbar">
+          <div class="tb-icon" style="background:linear-gradient(135deg,#38bdf8,#2563eb)">⊞</div>
+          <div class="tb-icon" style="background:linear-gradient(135deg,#f59e0b,#d97706)">📁</div>
+          <div class="tb-icon" style="background:linear-gradient(135deg,#06b6d4,#3b82f6)">e</div>
+          <div class="tb-icon" style="background:linear-gradient(135deg,#38bdf8,#0284c7)">{ }</div>
+          <div class="tb-icon" style="background:linear-gradient(135deg,#a855f7,#6366f1)">◆</div>
+          <div class="tb-icon" style="background:linear-gradient(135deg,#ef4444,#b91c1c)">♫</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- 独立微距大液位瓶 + 大字读数舞台 (S10) -->
+    <div id="hero-vial-scene">
+      <div style="display:flex;align-items:center;gap:120px;">
+        <div style="text-align:left;width:580px;">
+          <div id="hero-hz-val" style="font-size:138px;font-weight:300;letter-spacing:-0.02em;line-height:1.0;color:#ffffff;">165Hz</div>
+          <div style="margin-top:24px;font-size:34px;color:rgba(226,232,240,0.88);font-weight:300;">硬件级高刷 · 内存水位，看得见。</div>
+          <div class="sub-italic" style="margin-top:10px;font-size:22px;color:rgba(148,163,184,0.75);">Real-time RAM &amp; CPU GPU Fluid Physics.</div>
+        </div>
+        <div style="padding:28px 34px;border-radius:32px;background:rgba(14,18,30,0.78);border:1px solid rgba(255,255,255,0.16);box-shadow:0 30px 90px rgba(0,0,0,0.75), 0 0 50px rgba(56,189,248,0.18);">
+          <canvas id="hero-vial-cv" width="96" height="220"></canvas>
+        </div>
+      </div>
+    </div>
+
+    <!-- 标志性棱镜白光折射四色光谱 & 全屏前景粒子/叠叠乐 Canvas -->
+    <canvas id="fx-beam-cv" width="1920" height="1080"></canvas>
+    <canvas id="overlay-fx-cv" width="1920" height="1080"></canvas>
+
+    <!-- 纯黑极简电影大字字幕与 Logo 舞台 -->
+    <div id="title-overlay" class="title-screen"></div>
+
+    <!-- 矢量白色高亮鼠标指针 -->
+    <svg id="cursor-svg" viewBox="0 0 24 28">
+      <path d="M3 2 L3 21 L8 16 L12 24 L15 22.5 L11 14.5 L18 14.5 Z" fill="#ffffff" stroke="#0f172a" stroke-width="1.6" stroke-linejoin="round"/>
+    </svg>
+
+    <div id="fade-curtain"></div>
+  </div>
+
+  <!-- 真实引入桌面版核心光学与物理引擎 -->
+  <script src="../../desktop/vendor/ripple-core.js"></script>
+  <script src="../../desktop/vendor/vial-core.js"></script>
+  <script src="../../desktop/vendor/dual-mascot-rig.js"></script>
+  <script>
+    (function () {
+      'use strict';
+
+      const clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v));
+      const lerp = (a, b, t) => a + (b - a) * t;
+      const easeOutCubic = (t) => 1 - Math.pow(1 - clamp(t), 3);
+      const easeInOutCubic = (t) => {
+        t = clamp(t);
+        return t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
+      };
+      const segP = (t, t0, t1) => clamp((t - t0) / Math.max(0.001, t1 - t0));
+
+      // 高斯模糊清晰化字卡透明度/模糊/微缩计算（复刻参考片 Keynote 经典入场出退）
+      function blurInOut(t, t0, t1, fadeIn = 0.45, fadeOut = 0.42) {
+        if (t < t0 || t > t1) return { op: 0, blur: 18, sc: 1.04 };
+        const pIn = fadeIn > 0 ? easeOutCubic(clamp((t - t0) / fadeIn)) : 1;
+        const pOut = fadeOut > 0 ? easeOutCubic(clamp((t1 - t) / fadeOut)) : 1;
+        const op = Math.min(pIn, pOut);
+        const blur = (1 - op) * 16;
+        const sc = 1.035 - 0.035 * pIn;
+        return { op, blur, sc };
+      }
+
+      // DOM 引用
+      const glCanvas = document.getElementById('gl-ripple-cv');
+      const beamCanvas = document.getElementById('fx-beam-cv');
+      const beamCtx = beamCanvas.getContext('2d');
+      const ovFxCanvas = document.getElementById('overlay-fx-cv');
+      const ovFxCtx = ovFxCanvas.getContext('2d');
+      const deskWrap = document.getElementById('desktop-wrap');
+      const deskFrame = document.getElementById('desktop-frame');
+      const revCanvas = document.getElementById('desktop-reveal-cv');
+      const revCtx = revCanvas.getContext('2d');
+      const iconsCanvas = document.getElementById('desktop-icons-cv');
+      const iconsCtx = iconsCanvas.getContext('2d');
+      const petsCanvas = document.getElementById('desktop-pets-cv');
+      const petsCtx = petsCanvas.getContext('2d');
+      const browserMock = document.getElementById('browser-mock');
+      const macroDom = document.getElementById('macro-dom');
+      const heroVialScene = document.getElementById('hero-vial-scene');
+      const heroHzVal = document.getElementById('hero-hz-val');
+      const titleOverlay = document.getElementById('title-overlay');
+      const cursorSvg = document.getElementById('cursor-svg');
+      const fadeCurtain = document.getElementById('fade-curtain');
+
+      const art = window.__agPrismMascotArt;
+      const rc = window.__agCsRippleCore;
+      const vc = window.__agVialCore;
+
+      // ----------------------------------------------------------------
+      // 1. 预先生成桌面精美隐藏壁纸离屏图（日暮霓虹赛博城际轨道，无任何版权风险）
+      // ----------------------------------------------------------------
+      const hiddenWpCanvas = document.createElement('canvas');
+      hiddenWpCanvas.width = 1680;
+      hiddenWpCanvas.height = 945;
+      (function buildCyberWallpaper() {
+        const c = hiddenWpCanvas.getContext('2d');
+        const g = c.createLinearGradient(0, 0, 1680, 945);
+        g.addColorStop(0, '#0b1026');
+        g.addColorStop(0.45, '#1e1b4b');
+        g.addColorStop(0.78, '#0f3460');
+        g.addColorStop(1, '#082032');
+        c.fillStyle = g;
+        c.fillRect(0, 0, 1680, 945);
+
+        // 巨大辉光满月/霓虹太阳与山峦棱镜倒影
+        const sun = c.createRadialGradient(1080, 320, 10, 1080, 320, 440);
+        sun.addColorStop(0, 'rgba(103, 232, 249, 0.95)');
+        sun.addColorStop(0.28, 'rgba(56, 189, 248, 0.72)');
+        sun.addColorStop(0.55, 'rgba(168, 85, 247, 0.40)');
+        sun.addColorStop(1, 'rgba(0,0,0,0)');
+        c.fillStyle = sun;
+        c.fillRect(0, 0, 1680, 945);
+
+        // 对角线穿透光束
+        c.save();
+        c.translate(840, 470);
+        c.rotate(-0.34);
+        for (let i = -4; i <= 4; i++) {
+          const rg = c.createLinearGradient(-900, i * 95, 900, i * 95 + 60);
+          rg.addColorStop(0, 'rgba(255,255,255,0)');
+          rg.addColorStop(0.5, i % 2 === 0 ? 'rgba(56,189,248,0.22)' : 'rgba(244,114,182,0.18)');
+          rg.addColorStop(1, 'rgba(255,255,255,0)');
+          c.fillStyle = rg;
+          c.fillRect(-1100, i * 95, 2200, 56);
+        }
+        c.restore();
+
+        // 下半部赛博天际线剪影与霓虹窗格
+        const bColors = ['#070b19', '#0a1128', '#0d1533'];
+        for (let b = 0; b < 34; b++) {
+          const bw = 38 + (b * 29) % 72;
+          const bh = 160 + (b * 137) % 310;
+          const bx = b * 52 - 20;
+          const by = 945 - bh;
+          c.fillStyle = bColors[b % bColors.length];
+          c.fillRect(bx, by, bw, bh);
+          c.fillStyle = b % 3 === 0 ? 'rgba(34,211,238,0.55)' : (b % 3 === 1 ? 'rgba(192,132,252,0.5)' : 'rgba(251,191,36,0.42)');
+          for (let wy = by + 18; wy < 890; wy += 24) {
+            for (let wx = bx + 10; wx < bx + bw - 12; wx += 14) {
+              if (((wx + wy + b) % 5) < 2) c.fillRect(wx, wy, 6, 10);
+            }
+          }
+        }
+      })();
+
+      // ----------------------------------------------------------------
+      // 2. 预先绘制 100% 锐利置顶的桌面文件图标离屏图层
+      // ----------------------------------------------------------------
+      const deskIconItems = [
+        { name: '此电脑', c1: '#38bdf8', c2: '#0284c7', gly: 'PC' },
+        { name: '回收站', c1: '#cbd5e1', c2: '#64748b', gly: '♻' },
+        { name: 'VS Code', c1: '#38bdf8', c2: '#2563eb', gly: '{}' },
+        { name: 'Microsoft Edge', c1: '#22d3ee', c2: '#10b981', gly: 'e' },
+        { name: 'Blender 5.2', c1: '#fb923c', c2: '#ea580c', gly: '◎' },
+        { name: 'Photoshop', c1: '#60a5fa', c2: '#1d4ed8', gly: 'Ps' },
+        { name: 'Obsidian Prism', c1: '#a855f7', c2: '#22d3ee', gly: '▲' },
+        { name: '我的项目', c1: '#fbbf24', c2: '#d97706', gly: '📁' },
+        { name: 'Steam', c1: '#475569', c2: '#0f172a', gly: '◈' },
+        { name: '网易云音乐', c1: '#f87171', c2: '#dc2626', gly: '♫' },
+        { name: 'Gemini AI', c1: '#60a5fa', c2: '#a855f7', gly: '✦' },
+        { name: 'Claude Prism', c1: '#fb923c', c2: '#ea580c', gly: '✳' },
+        { name: '实验报告.docx', c1: '#60a5fa', c2: '#2563eb', gly: 'W' },
+        { name: '架构设计图.psd', c1: '#818cf8', c2: '#4338ca', gly: 'Ps' },
+        { name: '视频素材库', c1: '#fbbf24', c2: '#b45309', gly: '📁' },
+        { name: '壁纸原图', c1: '#34d399', c2: '#059669', gly: '🖼' },
+        { name: 'Git Bash', c1: '#f97316', c2: '#dc2626', gly: '>_ ' },
+        { name: '课表.xlsx', c1: '#4ade80', c2: '#16a34a', gly: 'X' },
+      ];
+      (function paintSharpDesktopIcons() {
+        const c = iconsCtx;
+        c.clearRect(0, 0, 1680, 945);
+        c.textAlign = 'center';
+        c.font = '600 13px "Microsoft YaHei UI", sans-serif';
+        deskIconItems.forEach((it, idx) => {
+          const col = Math.floor(idx / 6);
+          const row = idx % 6;
+          const cx = 74 + col * 116;
+          const cy = 62 + row * 124;
+
+          // 圆角阴影方块图标
+          c.save();
+          c.shadowColor = 'rgba(0,0,0,0.75)';
+          c.shadowBlur = 12;
+          c.shadowOffsetY = 4;
+          const grd = c.createLinearGradient(cx - 24, cy - 24, cx + 24, cy + 24);
+          grd.addColorStop(0, it.c1);
+          grd.addColorStop(1, it.c2);
+          c.fillStyle = grd;
+          c.beginPath();
+          c.roundRect(cx - 24, cy - 24, 48, 48, 12);
+          c.fill();
+          c.restore();
+
+          c.fillStyle = '#ffffff';
+          c.font = 'bold 20px "Segoe UI", "Microsoft YaHei UI", sans-serif';
+          c.fillText(it.gly, cx, cy + 7);
+
+          c.save();
+          c.shadowColor = 'rgba(0,0,0,0.95)';
+          c.shadowBlur = 6;
+          c.fillStyle = '#f8fafc';
+          c.font = '500 13px "Microsoft YaHei UI", sans-serif';
+          c.fillText(it.name, cx, cy + 44);
+          c.restore();
+        });
+      })();
+
+      // ----------------------------------------------------------------
+      // 3. 初始化真实 WebGL2 流体波场与双 GPU 液位瓶实例（纯步进，不靠自驱 rAF）
+      // ----------------------------------------------------------------
+      const cols = Math.ceil(1920 / 7);
+      const rows = Math.ceil(1080 / 15);
+      const waveField = rc.createWaveField(cols, rows);
+      const glyphField = rc.createGlyphField(glCanvas, cols, rows, waveField, { prefer2D: false });
+
+      let miniVialFill = 0.48;
+      let heroVialFill = 0.25;
+      let heroVialTone = 'cobalt';
+      const miniVial = vc.mountPhysicalWaterVial(document.getElementById('mini-vial-cv'), {
+        fill: 0.48,
+        maxTokens: 100,
+        reduceMotion: false,
+        getState: () => ({ isDark: true, lightPreset: 'crystal', accentTone: 'cobalt', camp: 'gemini', fill: miniVialFill, maxTokens: 100, hoveredSlice: -1, streaming: true, ratios: [0.12, 0.34, 0.14] }),
+      });
+      const heroVial = vc.mountPhysicalWaterVial(document.getElementById('hero-vial-cv'), {
+        fill: 0.25,
+        maxTokens: 512000,
+        reduceMotion: false,
+        getState: () => ({ isDark: true, lightPreset: 'crystal', accentTone: heroVialTone, camp: 'gemini', fill: heroVialFill, maxTokens: 512000, critical: heroVialFill >= 0.85, hoveredSlice: -1, streaming: true, ratios: [0.14, 0.38, 0.16] }),
+      });
+
+      // 预热波场，让 S1 开场即呈现涌动的矩阵文字波浪
+      for (let k = 0; k < 12; k++) {
+        waveField.disturb(Math.floor(cols * (0.2 + 0.6 * ((k * 37) % 10) / 10)), Math.floor(rows * 0.55), { amplitudeScale: 1.1, radiusScale: 1.3 });
+        waveField.advance(0.033, 8);
+      }
+
+      // ----------------------------------------------------------------
+      // 4. 标志性白光棱镜折射四色光谱渲染函数（参考片灵魂元素）
+      // ----------------------------------------------------------------
+      function drawPrismRefraction(ctx, originX, originY, progress, alpha = 1, showCoreDot = false) {
+        if (progress <= 0.005 || alpha <= 0.005) return;
+        ctx.save();
+        ctx.globalCompositeOperation = 'screen';
+        ctx.globalAlpha = alpha;
+
+        // 左侧入射纯白射线
+        const inProg = clamp(progress / 0.38);
+        const startX = lerp(originX, -60, inProg);
+        const inGrad = ctx.createLinearGradient(startX, originY - 12, originX, originY);
+        inGrad.addColorStop(0, 'rgba(255,255,255,0)');
+        inGrad.addColorStop(0.35, 'rgba(255,255,255,0.45)');
+        inGrad.addColorStop(1, 'rgba(255,255,255,0.98)');
+        ctx.strokeStyle = inGrad;
+        ctx.lineWidth = 3.2;
+        ctx.beginPath();
+        ctx.moveTo(startX, originY + 12 * (originX - startX) / 800);
+        ctx.lineTo(originX, originY);
+        ctx.stroke();
+
+        // 中心折射光核耀斑
+        const coreR = 26 + 34 * easeOutCubic(progress);
+        const cg = ctx.createRadialGradient(originX, originY, 0, originX, originY, coreR);
+        cg.addColorStop(0, 'rgba(255,255,255,0.95)');
+        cg.addColorStop(0.28, 'rgba(165,243,252,0.55)');
+        cg.addColorStop(1, 'rgba(0,0,0,0)');
+        ctx.fillStyle = cg;
+        ctx.beginPath();
+        ctx.arc(originX, originY, coreR, 0, Math.PI * 2);
+        ctx.fill();
+
+        // 向右扇形折射 4 束棱镜光谱（青蓝、深蓝、琥珀、紫红）
+        const outProg = easeOutCubic(clamp((progress - 0.16) / 0.84));
+        if (outProg > 0.001) {
+          const rays = [
+            { ang: -0.145, color: '56, 189, 248', w: 2.6 },
+            { ang: -0.055, color: '124, 92, 255', w: 2.4 },
+            { ang: 0.045,  color: '245, 158, 11', w: 2.2 },
+            { ang: 0.138,  color: '244, 114, 182', w: 2.4 },
+          ];
+          const maxLen = 1480 * outProg;
+          for (const r of rays) {
+            const ex = originX + Math.cos(r.ang) * maxLen;
+            const ey = originY + Math.sin(r.ang) * maxLen;
+            const rg = ctx.createLinearGradient(originX, originY, ex, ey);
+            rg.addColorStop(0, `rgba(${r.color}, 0.92)`);
+            rg.addColorStop(0.55, `rgba(${r.color}, 0.42)`);
+            rg.addColorStop(1, `rgba(${r.color}, 0)`);
+            ctx.strokeStyle = rg;
+            ctx.lineWidth = r.w;
+            ctx.beginPath();
+            ctx.moveTo(originX, originY);
+            ctx.lineTo(ex, ey);
+            ctx.stroke();
+          }
+        }
+        ctx.restore();
+      }
+
+      // 发光多面棱镜图标 SVG（用于 S6 Drop & S14 片尾）
+      function prismEmblemHtml(size = 112) {
+        return `
+          <div style="position:relative;width:${size}px;height:${size}px;display:flex;align-items:center;justify-content:center;filter:drop-shadow(0 0 36px rgba(124,92,255,0.65)) drop-shadow(0 0 18px rgba(34,211,238,0.55));">
+            <svg width="${size}" height="${size}" viewBox="0 0 120 120">
+              <defs>
+                <linearGradient id="pkG1" x1="0" y1="0" x2="1" y2="1">
+                  <stop offset="0%" stop-color="#38bdf8"/>
+                  <stop offset="50%" stop-color="#818cf8"/>
+                  <stop offset="100%" stop-color="#f472b6"/>
+                </linearGradient>
+                <linearGradient id="pkG2" x1="0" y1="1" x2="1" y2="0">
+                  <stop offset="0%" stop-color="#f59e0b"/>
+                  <stop offset="55%" stop-color="#ef4444"/>
+                  <stop offset="100%" stop-color="#a855f7"/>
+                </linearGradient>
+              </defs>
+              <rect x="8" y="8" width="104" height="104" rx="26" fill="rgba(14,18,32,0.9)" stroke="rgba(255,255,255,0.28)" stroke-width="2"/>
+              <polygon points="60,22 24,88 60,74" fill="url(#pkG1)"/>
+              <polygon points="60,22 96,88 60,74" fill="url(#pkG2)" opacity="0.92"/>
+              <polygon points="24,88 96,88 60,74" fill="#ffffff" opacity="0.9"/>
+              <polyline points="60,22 96,88 24,88 60,22" fill="none" stroke="rgba(255,255,255,0.85)" stroke-width="2" stroke-linejoin="round"/>
+            </svg>
+          </div>
+        `;
+      }
+
+      // 在桌面宠物舞台 Canvas 绘制四只主宠 + 3 迷你蟹
+      function drawStagePets(t, pxList) {
+        petsCtx.clearRect(0, 0, 1680, 120);
+        if (!art) return;
+        const tickIdx = Math.floor(t * 7);
+        for (const p of pxList) {
+          petsCtx.save();
+          petsCtx.globalAlpha = p.alpha !== undefined ? p.alpha : 1;
+          const hopY = p.hopY || 0;
+          petsCtx.translate(p.x, p.y - hopY);
+          // 投影阴影
+          petsCtx.fillStyle = 'rgba(0,0,0,0.45)';
+          petsCtx.beginPath();
+          petsCtx.ellipse(32, 54 + hopY * 0.5, 22, 4.5, 0, 0, Math.PI * 2);
+          petsCtx.fill();
+          if (p.mini) {
+            art.drawMiniCrab(petsCtx, p.miniId || 'cowboy', tickIdx % 2 ? 'walk0' : 'walk1', 1, 6, 3);
+          } else {
+            art.drawMainActor(petsCtx, p.kind, p.pose || 'walk', tickIdx + (p.phase || 0), 1, 2, 4, {});
+          }
+          petsCtx.restore();
+        }
+      }
+
+      // 桌面揭幕光带与水波渲染（桌面图标严严实实留在上面一层！）
+      function renderDesktopRevealMask(trailPoints, ripples, maxAlpha = 0.92) {
+        revCtx.clearRect(0, 0, 1680, 945);
+        if (!trailPoints.length && !ripples.length) return;
+        revCtx.save();
+        for (const tp of trailPoints) {
+          const g = revCtx.createRadialGradient(tp.x, tp.y, 0, tp.x, tp.y, tp.r);
+          g.addColorStop(0, `rgba(255,255,255,${(tp.a * maxAlpha).toFixed(3)})`);
+          g.addColorStop(0.58, `rgba(255,255,255,${(tp.a * maxAlpha * 0.72).toFixed(3)})`);
+          g.addColorStop(1, 'rgba(255,255,255,0)');
+          revCtx.fillStyle = g;
+          revCtx.beginPath();
+          revCtx.arc(tp.x, tp.y, tp.r, 0, Math.PI * 2);
+          revCtx.fill();
+        }
+        for (const rp of ripples) {
+          const g = revCtx.createRadialGradient(rp.x, rp.y, 0, rp.x, rp.y, rp.r);
+          g.addColorStop(0, `rgba(255,255,255,${(rp.a * maxAlpha).toFixed(3)})`);
+          g.addColorStop(0.7, `rgba(255,255,255,${(rp.a * maxAlpha * 0.88).toFixed(3)})`);
+          g.addColorStop(1, 'rgba(255,255,255,0)');
+          revCtx.fillStyle = g;
+          revCtx.beginPath();
+          revCtx.arc(rp.x, rp.y, rp.r, 0, Math.PI * 2);
+          revCtx.fill();
+        }
+        revCtx.globalCompositeOperation = 'source-in';
+        revCtx.drawImage(hiddenWpCanvas, 0, 0);
+        revCtx.restore();
+
+        // 叠加上方亮光水波圈轮廓
+        revCtx.save();
+        for (const rp of ripples) {
+          if (rp.ringAlpha <= 0.01) continue;
+          revCtx.strokeStyle = `rgba(103, 232, 249, ${rp.ringAlpha.toFixed(3)})`;
+          revCtx.lineWidth = 2.6;
+          revCtx.beginPath();
+          revCtx.arc(rp.x, rp.y, rp.r * 0.98, 0, Math.PI * 2);
+          revCtx.stroke();
+        }
+        revCtx.restore();
+      }
+
+      // 根据时间构造标准 4 宠位置清单
+      function defaultDesktopPets(t, opts = {}) {
+        const jumpPhase = Math.abs(Math.sin(t * 5.2)) * 8;
+        return [
+          { mini: true, miniId: 'cowboy', x: 540 + Math.sin(t * 1.4) * 18, y: 58, alpha: 1 },
+          { mini: true, miniId: 'wizard', x: 615 + Math.cos(t * 1.7) * 15, y: 58, alpha: 1 },
+          { kind: 'whale', pose: 'walk', x: 760 + Math.sin(t * 0.9) * 20, y: 24, phase: 1, alpha: opts.ghostIndex === 0 ? 0.28 : 1, hopY: opts.hopIndex === 0 ? jumpPhase : 0 },
+          { kind: 'cat', pose: 'walk', x: 850 + Math.cos(t * 1.1) * 16, y: 24, phase: 3, alpha: opts.ghostIndex === 1 ? 0.28 : 1, hopY: opts.hopIndex === 1 ? jumpPhase : 0 },
+          { kind: 'clawd', pose: 'walk', x: 940 + Math.sin(t * 1.3) * 14, y: 24, phase: 5, alpha: opts.ghostIndex === 2 ? 0.28 : 1, hopY: opts.hopIndex === 2 ? jumpPhase : 0 },
+          { kind: 'dragon', pose: 'walk', x: 1030 + Math.cos(t * 0.8) * 12, y: 24, phase: 7, alpha: opts.ghostIndex === 3 ? 0.28 : 1, hopY: opts.hopIndex === 3 ? jumpPhase : 0 },
+        ];
+      }
+
+      // 记录上一次渲染时间用于物理积分推进
+      let lastT = 0;
+
+      // ----------------------------------------------------------------
+      // 5. 主时间轴渲染调度器：window.renderAt(t) 确定性渲染任意时间点 t (秒)
+      // ----------------------------------------------------------------
+      window.renderAt = function renderAt(t) {
+        const dt = clamp(t - lastT, 0.004, 0.08);
+        lastT = t;
+
+        // 重置公用层可见性与每帧样式（防止上一个场景残留的定位或透明边框影响后续场景）
+        beamCtx.clearRect(0, 0, 1920, 1080);
+        ovFxCtx.clearRect(0, 0, 1920, 1080);
+        titleOverlay.innerHTML = '';
+        titleOverlay.style.justifyContent = 'center';
+        titleOverlay.style.paddingTop = '0px';
+        browserMock.style.display = 'none';
+        macroDom.innerHTML = '';
+        heroVialScene.style.display = 'none';
+        cursorSvg.style.display = 'none';
+        deskWrap.style.display = 'flex';
+        deskWrap.style.opacity = '1';
+        deskFrame.style.display = 'block';
+        deskFrame.style.background = '';
+        deskFrame.style.border = '';
+        deskFrame.style.borderColor = '';
+        deskFrame.style.transform = 'none';
+        deskFrame.style.borderRadius = '16px';
+        deskFrame.style.boxShadow = '0 40px 120px rgba(0,0,0,0.85), 0 0 60px rgba(56,189,248,0.14)';
+        iconsCanvas.style.display = 'block';
+        document.getElementById('desktop-taskbar').style.display = 'flex';
+        document.getElementById('desktop-vial-box').style.display = 'flex';
+        document.getElementById('desktop-fab-pill').style.display = 'block';
+        petsCanvas.style.display = 'block';
+        revCtx.clearRect(0, 0, 1680, 945);
+        glCanvas.style.opacity = '0.78';
+
+        // 推进真实 WebGL2 流体波场
+        if (Math.floor(t * 12) !== Math.floor((t - dt) * 12)) {
+          waveField.disturb(
+            Math.floor(cols * (0.18 + 0.64 * ((Math.sin(t * 2.1) + 1) * 0.5))),
+            Math.floor(rows * (0.25 + 0.55 * ((Math.cos(t * 1.7) + 1) * 0.5))),
+            { amplitudeScale: 0.9, radiusScale: 1.15 }
+          );
+        }
+        waveField.advance(dt, 8);
+        glyphField.draw(t * 1000, {
+          ink: [138, 146, 168],
+          wave: [175, 215, 255],
+          dark: true,
+          conv: false,
+          alphaScale: 0.62,
+          nebulaLiftScale: 0.72,
+          auraLiftScale: 0.85,
+          prismStrength: 1.0,
+          ambientIntensity: 0.95,
+          spectrum: (t >= 19.35 && t < 23.23) ? (t < 20.65 ? 'neon' : (t < 21.94 ? 'iris' : 'amber')) : 'neon',
+          aura: { x: 960 + Math.sin(t * 1.6) * 420, y: 740, radius: 340, strength: 0.92, active: true },
+          auraPhase: t * 0.65,
+        }, false);
+
+        // 全局末尾黑幕收尾淡出
+        fadeCurtain.style.opacity = t >= 51.0 ? clamp((t - 51.0) / 1.25).toFixed(3) : '0';
+
+        // ============================================================
+        // S1 (0.00 – 3.00s): 全屏 WebGL2 字符流体波场 + 地平线极光脉冲
+        // ============================================================
+        if (t < 3.00) {
+          deskWrap.style.display = 'none';
+          glCanvas.style.opacity = '1';
+          const p = segP(t, 0, 3.0);
+          // 底部蓝色科技地平线极光
+          const hg = ovFxCtx.createRadialGradient(960, 1080, 40, 960, 1080, 960);
+          hg.addColorStop(0, `rgba(56, 189, 248, ${(0.45 + 0.25 * Math.sin(t * 2.5)).toFixed(3)})`);
+          hg.addColorStop(0.45, 'rgba(124, 92, 255, 0.22)');
+          hg.addColorStop(1, 'rgba(0,0,0,0)');
+          ovFxCtx.fillStyle = hg;
+          ovFxCtx.fillRect(0, 360, 1920, 720);
+
+          // 中心 2 次随节拍扩张的水波圈
+          for (const beatT of [0.48, 1.45, 2.42]) {
+            if (t >= beatT) {
+              const dtB = t - beatT;
+              const r = 40 + easeOutCubic(clamp(dtB / 1.4)) * 520;
+              const a = clamp(1 - dtB / 1.4) * 0.55;
+              ovFxCtx.strokeStyle = `rgba(103, 232, 249, ${a.toFixed(3)})`;
+              ovFxCtx.lineWidth = 2.5;
+              ovFxCtx.beginPath();
+              ovFxCtx.arc(960, 560, r, 0, Math.PI * 2);
+              ovFxCtx.stroke();
+            }
+          }
+        }
+        // ============================================================
+        // S2 (3.00 – 4.10s): 3D 俯仰透视一瞥全黑曜石 Windows 11 桌面
+        // ============================================================
+        else if (t < 4.10) {
+          const p = segP(t, 3.00, 4.10);
+          const sc = lerp(0.92, 1.0, easeOutCubic(p));
+          const rotY = lerp(-12, -3, easeOutCubic(p));
+          const rotX = lerp(9, 2, easeOutCubic(p));
+          deskFrame.style.transform = `scale(${sc.toFixed(4)}) rotateY(${rotY.toFixed(2)}deg) rotateX(${rotX.toFixed(2)}deg)`;
+          miniVialFill = 0.48 + Math.sin(t * 3) * 0.08;
+          miniVial.step(dt);
+          drawStagePets(t, defaultDesktopPets(t));
+
+          // 中央提前点亮一道柔和桌面水波
+          renderDesktopRevealMask([], [{ x: 840, y: 450, r: 90 + easeOutCubic(p) * 320, a: 0.72, ringAlpha: 0.55 }]);
+        }
+        // ============================================================
+        // S3 (4.10 – 7.74s): 纯黑舞台 · 白光折射四色光谱 + “光，重新定义桌面。”
+        // ============================================================
+        else if (t < 7.74) {
+          deskWrap.style.display = 'none';
+          glCanvas.style.opacity = '0.32';
+          const pBeam = segP(t, 4.10, 7.20);
+          const bAlpha = t > 7.10 ? clamp((7.74 - t) / 0.64) : 1;
+          drawPrismRefraction(beamCtx, 740, 495, pBeam, bAlpha);
+
+          const st = blurInOut(t, 4.35, 7.60, 0.55, 0.45);
+          titleOverlay.innerHTML = `
+            <div style="opacity:${st.op.toFixed(3)};filter:blur(${st.blur.toFixed(1)}px);transform:scale(${st.sc.toFixed(4)});">
+              <div class="h-hero" style="font-size:88px;line-height:1.15;">光，重新定义桌面。</div>
+              <div class="sub-italic" style="margin-top:18px;font-size:32px;">Light, across every pixel.</div>
+            </div>
+          `;
+        }
+        // ============================================================
+        // S4 (7.74 – 12.10s): 3D 推近运镜 · 图标下置光带显影隐藏壁纸
+        // ============================================================
+        else if (t < 12.10) {
+          const p = segP(t, 7.74, 12.10);
+          // 轻微左下方推近，凸显桌面图标锐利浮在日暮赛博壁纸上面！
+          const sc = lerp(1.02, 1.24, easeInOutCubic(p));
+          const tx = lerp(0, 145, easeInOutCubic(p));
+          const ty = lerp(0, 65, easeInOutCubic(p));
+          const rotY = lerp(5, 1.5, easeOutCubic(p));
+          deskFrame.style.transform = `translate3d(${tx.toFixed(1)}px, ${ty.toFixed(1)}px, 0) scale(${sc.toFixed(4)}) rotateY(${rotY.toFixed(2)}deg)`;
+
+          // 鼠标沿着文件区划出连续 S 形丝带，外加两波点击揭幕
+          const trail = [];
+          const steps = 42;
+          const headP = clamp(p / 0.85);
+          for (let i = 0; i <= steps; i++) {
+            const tp = i / steps;
+            if (tp > headP) break;
+            const age = (headP - tp);
+            if (age > 0.38) continue;
+            const x = 140 + tp * 1020;
+            const y = 390 + Math.sin(tp * Math.PI * 2.2) * 195;
+            trail.push({ x, y, r: 125 + age * 45, a: clamp(1 - age / 0.38) * 0.92 });
+          }
+
+          const ripples = [];
+          for (const rpTime of [9.10, 10.45]) {
+            if (t >= rpTime) {
+              const dtR = t - rpTime;
+              const prog = clamp(dtR / 1.8);
+              const rx = rpTime < 10 ? 520 : 880;
+              const ry = rpTime < 10 ? 340 : 510;
+              ripples.push({ x: rx, y: ry, r: 28 + easeOutCubic(prog) * 380, a: clamp(1 - prog) * 0.95, ringAlpha: clamp(1 - prog) * 0.72 });
+            }
+          }
+          renderDesktopRevealMask(trail, ripples);
+
+          miniVialFill = 0.56 + Math.sin(t * 2.5) * 0.06;
+          miniVial.step(dt);
+          drawStagePets(t, defaultDesktopPets(t));
+
+          // 指针位置同步跟在光带最前端
+          const curX = 140 + headP * 1020;
+          const curY = 390 + Math.sin(headP * Math.PI * 2.2) * 195;
+          cursorSvg.style.display = 'block';
+          // 粗略换算屏幕坐标呈现游标跟手灵动感
+          cursorSvg.style.left = `${(960 + (curX - 840) * sc + tx).toFixed(0)}px`;
+          cursorSvg.style.top = `${(540 + (curY - 472) * sc + ty).toFixed(0)}px`;
+        }
+        // ============================================================
+        // S5 (12.10 – 15.48s): 极近微距特写 · 300Hz 流光输入栏 + 打字微水波 + 双宠陪伴
+        // ============================================================
+        else if (t < 15.48) {
+          const p = segP(t, 12.10, 15.48);
+          iconsCanvas.style.display = 'none';
+          document.getElementById('desktop-taskbar').style.display = 'none';
+          document.getElementById('desktop-vial-box').style.display = 'none';
+          document.getElementById('desktop-fab-pill').style.display = 'none';
+          petsCanvas.style.display = 'none';
+          deskFrame.style.background = 'transparent';
+          deskFrame.style.border = 'none';
+          deskFrame.style.boxShadow = 'none';
+
+          const sc = lerp(1.08, 1.18, easeInOutCubic(p));
+          deskFrame.style.transform = `scale(${sc.toFixed(4)})`;
+
+          const phrase = '为整个 Windows 注入黑曜棱镜光影';
+          const typedCount = Math.min(phrase.length, Math.floor(p * (phrase.length + 3)));
+          const typedText = phrase.slice(0, typedCount);
+
+          // 旋转流光角度与鼠标 300Hz 靠近闪光点
+          const rimDeg = (t * 115) % 360;
+          const flashX = lerp(120, 1140, p);
+
+          macroDom.innerHTML = `
+            <div style="position:absolute;left:50%;top:50%;transform:translate(-50%,-42%);width:1180px;">
+              <!-- 顶部一只蹲守流光框的像素宠 -->
+              <canvas id="s5-pet-cv" width="420" height="90" style="position:absolute;right:48px;top:-74px;"></canvas>
+              <div style="position:relative;padding:2px;border-radius:24px;background:conic-gradient(from ${rimDeg}deg, rgba(255,255,255,0.22), #22d3ee 90deg, #7c5cff 180deg, #f472b6 270deg, rgba(255,255,255,0.22));box-shadow:0 28px 90px rgba(0,0,0,0.85), 0 0 42px rgba(56,189,248,0.28);">
+                <div style="position:relative;border-radius:22px;background:rgba(12,16,28,0.92);padding:34px 36px 26px;overflow:hidden;">
+                  <!-- 300Hz 光标掠过框边的径向强闪光 -->
+                  <div style="position:absolute;left:${flashX - 180}px;top:-110px;width:360px;height:220px;background:radial-gradient(circle, rgba(165,243,252,0.42), rgba(124,92,255,0.16) 45%, transparent 72%);pointer-events:none;"></div>
+                  <div style="font-size:34px;font-weight:400;color:#f8fafc;letter-spacing:0.02em;min-height:48px;display:flex;align-items:center;">
+                    <span>${typedText}</span>
+                    <span style="display:inline-block;width:3px;height:36px;margin-left:4px;border-radius:2px;background:#38bdf8;box-shadow:0 0 14px #38bdf8;"></span>
+                  </div>
+                  <div style="margin-top:26px;display:flex;align-items:center;justify-content:space-between;">
+                    <div style="display:flex;gap:14px;align-items:center;">
+                      <div style="width:40px;height:40px;border-radius:999px;background:rgba(255,255,255,0.08);border:1px solid rgba(255,255,255,0.16);display:flex;align-items:center;justify-content:center;font-size:20px;">+</div>
+                      <div style="padding:8px 18px;border-radius:999px;background:rgba(56,189,248,0.14);border:1px solid rgba(56,189,248,0.38);font-size:18px;color:#e0f2fe;">✦ Obsidian Prism Desktop · 全桌面</div>
+                    </div>
+                    <div style="display:flex;align-items:center;gap:18px;font-size:17px;color:rgba(148,163,184,0.85);">
+                      <span>零键盘记录打字微水波 · 165Hz</span>
+                      <div style="width:44px;height:44px;border-radius:999px;background:#ffffff;color:#0f172a;display:flex;align-items:center;justify-content:center;font-weight:900;font-size:20px;box-shadow:0 0 24px rgba(255,255,255,0.45);">↑</div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          `;
+          // 绘制蹲守输入栏右上角的像素双宠
+          const spc = document.getElementById('s5-pet-cv');
+          if (spc && art) {
+            const spx = spc.getContext('2d');
+            const tick = Math.floor(t * 8);
+            art.drawMainActor(spx, 'clawd', 'walk', tick, 8, 2, 4, {});
+            art.drawMainActor(spx, 'cat', 'idle', tick + 2, 24, 2, 4, {});
+          }
+
+          // 打字微水波在字符光标附近绽放
+          const kPhase = (t * 3.8) % 1;
+          const kR = 16 + kPhase * 115;
+          const kA = (1 - kPhase) * 0.55;
+          const caretX = 360 + typedCount * 32;
+          ovFxCtx.strokeStyle = `rgba(56, 189, 248, ${kA.toFixed(3)})`;
+          ovFxCtx.lineWidth = 2.2;
+          ovFxCtx.beginPath();
+          ovFxCtx.arc(Math.min(1320, caretX), 520, kR, 0, Math.PI * 2);
+          ovFxCtx.stroke();
+        }
+        // ============================================================
+        // S6 (15.48 – 19.35s): Bar 8 Drop! Logo + 折射光谱炸开登场
+        // ============================================================
+        else if (t < 19.35) {
+          deskWrap.style.display = 'none';
+          glCanvas.style.opacity = '0.35';
+          const p = segP(t, 15.48, 19.35);
+          const pBeam = segP(t, 15.48, 17.80);
+          const st = blurInOut(t, 15.48, 19.25, 0.48, 0.42);
+          drawPrismRefraction(beamCtx, 960, 420, pBeam, st.op);
+
+          titleOverlay.innerHTML = `
+            <div style="opacity:${st.op.toFixed(3)};filter:blur(${st.blur.toFixed(1)}px);transform:scale(${st.sc.toFixed(4)});display:flex;flex-direction:column;align-items:center;">
+              ${prismEmblemHtml(118)}
+              <div class="h-hero grad-text" style="margin-top:34px;font-size:84px;font-weight:600;letter-spacing:0.01em;">Obsidian Prism Desktop</div>
+              <div style="margin-top:16px;font-size:30px;color:rgba(226,232,240,0.88);letter-spacing:0.22em;">黑 曜 棱 镜 · 全 局 版</div>
+              <div class="sub-italic" style="margin-top:14px;font-size:23px;color:rgba(148,163,184,0.82);">为整个 Windows 桌面与浏览器而生</div>
+            </div>
+          `;
+        }
+        // ============================================================
+        // S7 (19.35 – 23.23s): 3 拍极速配色 & 全站网页毛玻璃切换
+        // ============================================================
+        else if (t < 23.23) {
+          const seg = t < 20.65 ? 0 : (t < 21.94 ? 1 : 2);
+          const themes = [
+            { zh: '黑曜深空', en: 'Obsidian Neon', border: '#7c5cff', glow: 'rgba(124,92,255,0.34)', mode: 'desktop' },
+            { zh: '全站真毛玻璃', en: 'Browser Frosted Glass', border: '#38bdf8', glow: 'rgba(56,189,248,0.34)', mode: 'browser' },
+            { zh: '暖金琥珀', en: 'Amber Ember', border: '#f59e0b', glow: 'rgba(245,158,11,0.34)', mode: 'amber' },
+          ];
+          const cur = themes[seg];
+          const p = segP(t, 19.35 + seg * 1.29, 19.35 + (seg + 1) * 1.29);
+          const sc = lerp(0.91, 0.96, easeOutCubic(p));
+          const rotY = seg === 0 ? -4 : (seg === 1 ? 0 : 4);
+          deskFrame.style.transform = `translateY(28px) scale(${sc.toFixed(4)}) rotateY(${rotY}deg)`;
+          deskFrame.style.borderColor = cur.border;
+          deskFrame.style.boxShadow = `0 30px 100px rgba(0,0,0,0.85), 0 0 65px ${cur.glow}`;
+
+          // 顶部极简主题铭牌（复刻参考片 00:20 顶部双语小标）
+          titleOverlay.style.justifyContent = 'flex-start';
+          titleOverlay.style.paddingTop = '26px';
+          titleOverlay.innerHTML = `
+            <div style="font-size:30px;font-weight:300;color:#ffffff;letter-spacing:0.06em;">
+              ${cur.zh} <span class="sub-italic" style="margin-left:14px;font-size:24px;color:rgba(203,213,225,0.75);">${cur.en}</span>
+            </div>
+          `;
+
+          if (cur.mode === 'browser') {
+            iconsCanvas.style.display = 'none';
+            renderDesktopRevealMask([], [{ x: 840, y: 450, r: 720, a: 0.72, ringAlpha: 0 }]);
+            browserMock.style.display = 'block';
+            browserMock.innerHTML = `
+              <div style="height:44px;background:rgba(15,20,34,0.82);border-bottom:1px solid rgba(255,255,255,0.1);display:flex;align-items:center;padding:0 18px;gap:12px;">
+                <span style="width:12px;height:12px;border-radius:99px;background:#ef4444;display:inline-block;"></span>
+                <span style="width:12px;height:12px;border-radius:99px;background:#f59e0b;display:inline-block;"></span>
+                <span style="width:12px;height:12px;border-radius:99px;background:#10b981;display:inline-block;"></span>
+                <div style="margin-left:20px;padding:4px 18px;border-radius:99px;background:rgba(255,255,255,0.08);font-size:13px;color:#cbd5e1;width:460px;text-align:left;">🔒 https://github.com/obsidian-prism-desktop</div>
+              </div>
+              <div style="padding:36px 56px;display:grid;grid-template-columns:1.2fr 0.8fr;gap:28px;height:calc(100% - 44px);">
+                <div class="glass-card" style="padding:34px;text-align:left;">
+                  <div style="font-size:34px;font-weight:600;color:#fff;">Obsidian Prism · 全站真毛玻璃引擎</div>
+                  <div style="margin-top:16px;font-size:18px;line-height:1.8;color:#cbd5e1;">
+                    将黑曜极光与隐藏壁纸直接垫入网页 DOM 文字背后，结合真实 backdrop-filter 模糊折射，兼顾极致高级感与绝佳代码阅读清晰度。
+                  </div>
+                  <div style="margin-top:26px;display:flex;gap:12px;">
+                    <span style="padding:8px 16px;border-radius:10px;background:rgba(56,189,248,0.22);border:1px solid #38bdf8;color:#fff;">全站自动适配</span>
+                    <span style="padding:8px 16px;border-radius:10px;background:rgba(124,92,255,0.22);border:1px solid #7c5cff;color:#fff;">点击水波揭幕</span>
+                  </div>
+                </div>
+                <div class="glass-card" style="padding:28px;text-align:left;">
+                  <div style="font-size:20px;color:#a5f3fc;font-weight:600;">与桌面版智能协同</div>
+                  <div style="margin-top:14px;font-size:16px;line-height:1.9;color:#94a3b8;">
+                    ✓ 自动避让桌面全局宠物不重影<br/>
+                    ✓ 网页输入框精准光标打字波<br/>
+                    ✓ 跨标签配置实时毫秒同步<br/>
+                    ✓ 强力黑曜模式一键反色适配
+                  </div>
+                </div>
+              </div>
+            `;
+          } else {
+            renderDesktopRevealMask([], [{ x: 840, y: 450, r: 420 + p * 220, a: 0.78, ringAlpha: 0.5 }]);
+            if (cur.mode === 'amber') {
+              revCtx.fillStyle = 'rgba(245, 158, 11, 0.14)';
+              revCtx.fillRect(0, 0, 1680, 945);
+            }
+          }
+          miniVialFill = 0.52 + seg * 0.14;
+          miniVial.step(dt);
+          drawStagePets(t, defaultDesktopPets(t));
+        }
+        // ============================================================
+        // S8 (23.23 – 25.16s): 纯黑过场 · “懂你所点，隐于无形。”
+        // ============================================================
+        else if (t < 25.16) {
+          deskWrap.style.display = 'none';
+          glCanvas.style.opacity = '0.26';
+          const st = blurInOut(t, 23.28, 25.10, 0.38, 0.35);
+          titleOverlay.innerHTML = `
+            <div style="opacity:${st.op.toFixed(3)};filter:blur(${st.blur.toFixed(1)}px);transform:scale(${st.sc.toFixed(4)});">
+              <div class="h-hero" style="font-size:80px;">懂你所点，隐于无形。</div>
+              <div class="sub-italic" style="margin-top:16px;font-size:28px;">Smart UIA Click-Through.</div>
+            </div>
+          `;
+        }
+        // ============================================================
+        // S9 (25.16 – 30.97s): 核心黑科技微距 · 宠物遇保存按钮自动变半透点穿 + Alt 抓取
+        // ============================================================
+        else if (t < 30.97) {
+          iconsCanvas.style.display = 'none';
+          const p = segP(t, 25.16, 30.97);
+          // 强烈特写推近至右下底部按钮区域
+          deskFrame.style.transform = `translate3d(-120px, -280px, 0) scale(1.65)`;
+
+          const isGhostPhase = t >= 26.25 && t < 28.90;
+          const isClicked = t >= 27.65 && t < 29.00;
+          const isAltPhase = t >= 28.90;
+
+          macroDom.innerHTML = `
+            <div style="position:absolute;left:710px;bottom:52px;width:420px;padding:18px 24px;border-radius:16px;background:rgba(16,22,36,0.95);border:1px solid rgba(255,255,255,0.16);box-shadow:0 22px 60px rgba(0,0,0,0.8);text-align:left;">
+              <div style="font-size:15px;color:#94a3b8;margin-bottom:12px;display:flex;justify-content:space-between;">
+                <span>项目配置已更新</span>
+                ${isGhostPhase ? '<span style="color:#38bdf8;font-weight:600;">⚡ 宠物已自动半透让位</span>' : (isAltPhase ? '<span style="color:#f59e0b;font-weight:600;">⌥ 按住 Alt 强制抓取</span>' : '')}
+              </div>
+              <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;">
+                <div style="padding:12px 34px;border-radius:10px;background:${isClicked ? '#10b981' : (isGhostPhase ? '#3b82f6' : '#2563eb')};color:#fff;font-size:19px;font-weight:700;box-shadow:${isGhostPhase ? '0 0 28px rgba(59,130,246,0.72)' : 'none'};transform:scale(${(t>=27.62 && t<=27.85) ? 0.94 : 1});">
+                  ${isClicked ? '已保存 ✓' : '保存更改'}
+                </div>
+                <div style="padding:12px 22px;border-radius:10px;background:rgba(255,255,255,0.08);color:#cbd5e1;font-size:17px;">取消</div>
+              </div>
+            </div>
+            ${isAltPhase ? `
+              <div style="position:absolute;left:1170px;bottom:86px;padding:10px 22px;border-radius:12px;background:rgba(15,23,42,0.92);border:2px solid #f59e0b;color:#fde68a;font-size:20px;font-weight:700;box-shadow:0 0 32px rgba(245,158,11,0.45);">
+                ⌥ Alt 按下 · 抓起桌宠！
+              </div>
+            ` : ''}
+          `;
+
+          // 精准排布桌宠位置：仅让小猫咪（idx=1）正正踩在“保存更改”按钮上面，遇到按钮自动淡为 0.28 半透让位；按下 Alt 恢复实体跃起
+          const pets = defaultDesktopPets(t, {
+            ghostIndex: isGhostPhase ? 1 : -1,
+            hopIndex: isAltPhase ? 1 : -1,
+          });
+          pets[0].x = 460;
+          pets[1].x = 530;
+          pets[2].x = 605;
+          pets[3].x = 775;
+          pets[4].x = 1110;
+          pets[5].x = 1195;
+          drawStagePets(t, pets);
+
+          // 光标动画：精准停在小猫咪与“保存更改”重叠处 -> 点击保存 -> 按 Alt 抓起小猫
+          const cx = isAltPhase ? lerp(795, 875, segP(t, 28.90, 30.80)) : lerp(710, 795, clamp((t - 25.25) / 1.1));
+          const cy = isAltPhase ? lerp(835, 760, segP(t, 28.90, 30.40)) : lerp(670, 835, clamp((t - 25.25) / 1.1));
+          cursorSvg.style.display = 'block';
+          cursorSvg.style.left = `${cx.toFixed(0)}px`;
+          cursorSvg.style.top = `${cy.toFixed(0)}px`;
+
+          // 极简悬浮说明在上方空白处（无丑边框）
+          titleOverlay.style.justifyContent = 'flex-start';
+          titleOverlay.style.paddingTop = '54px';
+          titleOverlay.innerHTML = `
+            <div class="h-hero" style="font-size:48px;">宠物挡住按键？光标靠近自动半透放行。</div>
+            <div class="sub-italic" style="margin-top:8px;font-size:22px;">UI Automation control-aware ghosting · Hold Alt to grab anytime</div>
+          `;
+        }
+        // ============================================================
+        // S10 (30.97 – 34.84s): 复刻 00:31 经典微距！左侧大数字 + 右侧真 GPU 液位瓶
+        // ============================================================
+        else if (t < 34.84) {
+          deskWrap.style.display = 'none';
+          heroVialScene.style.display = 'flex';
+          glCanvas.style.opacity = '0.35';
+          const p = segP(t, 30.97, 34.84);
+          // 从 60Hz -> 120Hz -> 165Hz 阶梯跃升，同时液位瓶水位随 CPU/RAM 波动涌升
+          if (p < 0.33) heroHzVal.textContent = '60Hz';
+          else if (p < 0.66) heroHzVal.textContent = '120Hz';
+          else heroHzVal.textContent = '165Hz';
+
+          heroVialFill = lerp(0.24, 0.88, easeInOutCubic(p));
+          heroVialTone = p > 0.68 ? 'iris' : 'cobalt';
+          heroVial.impulse(Math.sin(t * 7) * 0.4);
+          heroVial.step(dt);
+        }
+        // ============================================================
+        // S11 (34.84 – 38.71s): 4 幕节拍高燃快切（每 0.97s 切一幕）
+        // ============================================================
+        else if (t < 38.71) {
+          const sub = Math.min(3, Math.floor((t - 34.84) / 0.9675));
+          iconsCanvas.style.display = sub === 3 ? 'none' : 'block';
+          if (sub === 0) {
+            // 快切 1：WebGL2 高能光波场 + 纯文字
+            deskWrap.style.display = 'none';
+            glCanvas.style.opacity = '1';
+            waveField.disturb(Math.floor(cols * 0.5), Math.floor(rows * 0.5), { amplitudeScale: 1.5, radiusScale: 1.6 });
+            titleOverlay.innerHTML = `<div class="h-hero grad-text" style="font-size:74px;">165Hz · 零卡顿透明叠加</div>`;
+          } else if (sub === 1) {
+            // 快切 2：Prism DIY 中文四标签控制中心面板特写
+            deskFrame.style.transform = 'translate3d(-240px, 60px, 0) scale(1.22)';
+            macroDom.innerHTML = `
+              <div class="glass-card" style="position:absolute;right:56px;top:90px;width:440px;padding:24px;text-align:left;box-shadow:0 28px 80px rgba(0,0,0,0.85);">
+                <div style="font-size:20px;font-weight:700;color:#fff;margin-bottom:14px;">Obsidian Prism · 全局引擎</div>
+                <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-bottom:16px;font-size:13px;text-align:center;">
+                  <div style="padding:7px;border-radius:8px;background:linear-gradient(135deg,#7c5cff,#22d3ee);color:#fff;font-weight:700;">全局外观</div>
+                  <div style="padding:7px;border-radius:8px;background:rgba(255,255,255,0.06);color:#94a3b8;">桌面宠物</div>
+                  <div style="padding:7px;border-radius:8px;background:rgba(255,255,255,0.06);color:#94a3b8;">水波液位</div>
+                  <div style="padding:7px;border-radius:8px;background:rgba(255,255,255,0.06);color:#94a3b8;">应用系统</div>
+                </div>
+                <div style="font-size:15px;line-height:2.2;color:#e2e8f0;">
+                  <div>桌面光带与水波置于文件下方 <span style="float:right;color:#22d3ee;">● 已开启</span></div>
+                  <div>宠物遇按键自动半透点穿 <span style="float:right;color:#22d3ee;">● 已开启</span></div>
+                  <div>点击微信输入法跳过水波 <span style="float:right;color:#22d3ee;">● 已保护</span></div>
+                  <div>当前隐藏壁纸 <span style="float:right;color:#c4b5fd;">自定义 / GIF</span></div>
+                </div>
+              </div>
+            `;
+            drawStagePets(t, defaultDesktopPets(t));
+          } else if (sub === 2) {
+            // 快切 3：四宠+迷你蟹+发光液位瓶大特写
+            deskFrame.style.transform = 'translate3d(40px, -210px, 0) scale(1.55)';
+            drawStagePets(t, defaultDesktopPets(t));
+          } else {
+            // 快切 4：网易云音乐深色窗口旁打开 Win11 快捷设置——不再错框，宠物稳稳贴靠音乐底边
+            deskFrame.style.transform = 'scale(0.95)';
+            macroDom.innerHTML = `
+              <div style="position:absolute;left:70px;top:65px;width:1180px;height:760px;border-radius:16px;background:rgba(19,14,26,0.92);border:2px solid #f472b6;box-shadow:0 0 42px rgba(244,114,182,0.35);padding:34px;text-align:left;">
+                <div style="font-size:26px;font-weight:700;color:#fda4af;">♫ 网易云音乐 · 正确追踪真实前景框</div>
+                <div style="margin-top:26px;font-size:18px;color:#cbd5e1;line-height:2.1;">
+                  ● 临时系统浮层（ShellHost 快捷设置 / 托盘）获焦时不抢占边框<br/>
+                  ● 桌面宠物稳稳停靠网易云音乐底部，绝不误卡到弹窗底下
+                </div>
+              </div>
+              <div class="glass-card" style="position:absolute;right:36px;bottom:68px;width:360px;height:390px;padding:24px;text-align:left;">
+                <div style="font-size:16px;font-weight:700;color:#fff;margin-bottom:14px;">Windows 快捷设置（无误框）</div>
+                <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:10px;">
+                  <div style="height:64px;border-radius:10px;background:rgba(56,189,248,0.28);border:1px solid #38bdf8;display:flex;align-items:center;justify-content:center;font-size:14px;">Wi-Fi</div>
+                  <div style="height:64px;border-radius:10px;background:rgba(56,189,248,0.28);border:1px solid #38bdf8;display:flex;align-items:center;justify-content:center;font-size:14px;">蓝牙</div>
+                  <div style="height:64px;border-radius:10px;background:rgba(255,255,255,0.07);display:flex;align-items:center;justify-content:center;font-size:14px;">夜间模式</div>
+                </div>
+              </div>
+            `;
+            const pets = defaultDesktopPets(t);
+            pets.forEach((p) => { p.x -= 280; p.y -= 55; });
+            drawStagePets(t, pets);
+          }
+        }
+        // ============================================================
+        // S12 (38.71 – 42.58s): 复刻 00:39 经典！五层像素伙伴叠叠乐塔
+        // ============================================================
+        else if (t < 42.58) {
+          deskWrap.style.display = 'none';
+          glCanvas.style.opacity = '0.36';
+          const p = segP(t, 38.71, 42.58);
+
+          titleOverlay.style.justifyContent = 'flex-start';
+          titleOverlay.style.paddingTop = '120px';
+          titleOverlay.innerHTML = `
+            <div class="h-hero" style="font-size:60px;">写代码、用电脑，也有伙伴。</div>
+          `;
+
+          // 逐拍堆高 5 层像素塔：螃蟹 -> 猫咪 -> 鲸鱼 -> 火龙 -> 迷你蟹
+          const stackOrder = [
+            { kind: 'clawd', baseY: 850, appear: 0.00, px: 7 },
+            { kind: 'cat',   baseY: 755, appear: 0.14, px: 7 },
+            { kind: 'whale', baseY: 660, appear: 0.30, px: 7 },
+            { kind: 'dragon',baseY: 565, appear: 0.46, px: 7 },
+            { mini: true, miniId: 'cowboy', baseY: 492, appear: 0.64, px: 6 },
+          ];
+          const tick = Math.floor(t * 7);
+          const cxTower = 960;
+
+          // 底部地面微光阴影
+          const sg = ovFxCtx.createRadialGradient(cxTower, 935, 10, cxTower, 935, 220);
+          sg.addColorStop(0, 'rgba(124, 92, 255, 0.35)');
+          sg.addColorStop(1, 'rgba(0,0,0,0)');
+          ovFxCtx.fillStyle = sg;
+          ovFxCtx.fillRect(cxTower - 260, 860, 520, 140);
+
+          for (let i = 0; i < stackOrder.length; i++) {
+            const item = stackOrder[i];
+            if (p < item.appear) continue;
+            const ip = clamp((p - item.appear) / 0.14);
+            const dropY = (1 - easeOutCubic(ip)) * -180;
+            const bounce = Math.sin(clamp((p - item.appear) * 5) * Math.PI) * 14 * (1 - ip);
+            ovFxCtx.save();
+            ovFxCtx.translate(cxTower - (item.mini ? 48 : 56), item.baseY + dropY - bounce);
+            if (art) {
+              if (item.mini) art.drawMiniCrab(ovFxCtx, item.miniId, 'walk0', 0, 0, item.px);
+              else art.drawMainActor(ovFxCtx, item.kind, p > 0.72 ? 'idle' : 'walk', tick + i, 0, 0, item.px, {});
+            }
+            ovFxCtx.restore();
+          }
+
+          // 塔成顶冒出像素爱心与四色彩虹粒子
+          if (p > 0.72) {
+            const hp = clamp((p - 0.72) / 0.28);
+            const hy = 448 - easeOutCubic(hp) * 28;
+            ovFxCtx.fillStyle = '#f472b6';
+            ovFxCtx.font = 'bold 40px "Segoe UI", sans-serif';
+            ovFxCtx.textAlign = 'center';
+            ovFxCtx.fillText('❤', cxTower, hy);
+
+            const dots = ['#22d3ee', '#a855f7', '#fbbf24', '#34d399', '#f472b6'];
+            for (let d = 0; d < 12; d++) {
+              const ang = (d / 12) * Math.PI * 2 + t * 1.8;
+              const rad = 60 + hp * 95;
+              ovFxCtx.fillStyle = dots[d % dots.length];
+              ovFxCtx.fillRect(cxTower + Math.cos(ang) * rad, 640 + Math.sin(ang) * rad * 0.65, 8, 8);
+            }
+          }
+        }
+        // ============================================================
+        // S13 (42.58 – 46.45s): 复刻 00:43 3D 多屏画廊！4 卡横向掠过 + “每一帧，皆为光影。”
+        // ============================================================
+        else if (t < 46.45) {
+          deskWrap.style.display = 'none';
+          glCanvas.style.opacity = '0.32';
+          const p = segP(t, 42.58, 46.45);
+          const cards = [
+            { title: '图标下置光带', sub: '24H2 Progman 双层', bg: 'linear-gradient(145deg,#0c1428,#1e1b4b)', accent: '#22d3ee' },
+            { title: '全站真毛玻璃', sub: 'Chrome / Edge 扩展', bg: 'linear-gradient(145deg,#091926,#132a3e)', accent: '#38bdf8' },
+            { title: '按键自动穿透', sub: 'UIA + Alt 强制抓取', bg: 'linear-gradient(145deg,#19102c,#2e163e)', accent: '#a855f7' },
+            { title: '中文 DIY 控制', sub: 'Ctrl + Alt + P 呼出', bg: 'linear-gradient(145deg,#1d1410,#2b1c12)', accent: '#f59e0b' },
+          ];
+          const shiftX = lerp(220, -240, easeInOutCubic(p));
+          const cardsHtml = cards.map((c, idx) => `
+            <div style="width:410px;height:270px;border-radius:18px;padding:24px;flex-shrink:0;background:${c.bg};border:1.5px solid ${c.accent};box-shadow:0 30px 80px rgba(0,0,0,0.85), 0 0 36px ${c.accent}44;transform:rotateY(-11deg) rotateX(3deg);display:flex;flex-direction:column;justify-content:space-between;text-align:left;">
+              <div style="display:flex;justify-content:space-between;align-items:center;">
+                <span style="padding:4px 12px;border-radius:99px;background:rgba(255,255,255,0.08);font-size:13px;color:${c.accent};">0${idx + 1}</span>
+                <span style="width:12px;height:12px;border-radius:99px;background:${c.accent};box-shadow:0 0 12px ${c.accent};"></span>
+              </div>
+              <div>
+                <div style="font-size:30px;font-weight:600;color:#ffffff;">${c.title}</div>
+                <div style="margin-top:8px;font-size:16px;color:rgba(203,213,225,0.82);">${c.sub}</div>
+              </div>
+              <div style="height:4px;border-radius:99px;background:linear-gradient(90deg,${c.accent},transparent);"></div>
+            </div>
+          `).join('');
+
+          const st = blurInOut(t, 42.65, 46.35, 0.4, 0.38);
+          titleOverlay.innerHTML = `
+            <div style="display:flex;gap:36px;transform:translateX(${shiftX.toFixed(1)}px);perspective:1400px;opacity:${st.op.toFixed(3)};">
+              ${cardsHtml}
+            </div>
+            <div style="margin-top:68px;opacity:${st.op.toFixed(3)};filter:blur(${st.blur.toFixed(1)}px);">
+              <div class="h-hero" style="font-size:66px;">每一帧，皆为光影。</div>
+              <div class="sub-italic" style="margin-top:12px;font-size:26px;">Every pixel, alive.</div>
+            </div>
+          `;
+        }
+        // ============================================================
+        // S14 (46.45 – 52.30s): “开源免费。” -> 终场折射 Logo 收尾
+        // ============================================================
+        else if (t < 48.80) {
+          deskWrap.style.display = 'none';
+          glCanvas.style.opacity = '0.24';
+          const st = blurInOut(t, 46.50, 48.75, 0.35, 0.35);
+          titleOverlay.innerHTML = `
+            <div style="opacity:${st.op.toFixed(3)};filter:blur(${st.blur.toFixed(1)}px);transform:scale(${st.sc.toFixed(4)});">
+              <div class="h-hero" style="font-size:78px;">开源免费。</div>
+              <div style="margin-top:16px;font-size:36px;font-weight:300;color:rgba(203,213,225,0.84);">为 <span class="sub-italic">Windows</span> 全局而生。</div>
+            </div>
+          `;
+        } else {
+          deskWrap.style.display = 'none';
+          glCanvas.style.opacity = '0.28';
+          const pBeam = segP(t, 48.80, 51.40);
+          const st = blurInOut(t, 48.80, 52.30, 0.45, 0.01);
+          drawPrismRefraction(beamCtx, 960, 405, pBeam, st.op);
+          titleOverlay.innerHTML = `
+            <div style="opacity:${st.op.toFixed(3)};filter:blur(${st.blur.toFixed(1)}px);transform:scale(${st.sc.toFixed(4)});display:flex;flex-direction:column;align-items:center;">
+              ${prismEmblemHtml(106)}
+              <div class="h-hero" style="margin-top:30px;font-size:74px;font-weight:600;">Obsidian Prism Desktop</div>
+              <div style="margin-top:14px;font-size:24px;color:rgba(203,213,225,0.88);letter-spacing:0.18em;">黑 曜 棱 镜 · 全 桌 面 &amp; 浏 览 器 扩 展</div>
+              <div style="margin-top:18px;font-size:18px;color:rgba(148,163,184,0.75);">GPL-3.0 开源发布 · 基于上游光学引擎 RMvdesi / obsidian-prism 延伸构建</div>
+            </div>
+          `;
+        }
+
+        // 等待一帧完成合成（附加 40ms 兜底超时，避免无头环境下 rAF 被挂起导致永久阻塞）
+        return new Promise((resolve) => {
+          let settled = false;
+          const done = () => { if (!settled) { settled = true; resolve(); } };
+          requestAnimationFrame(done);
+          setTimeout(done, 40);
+        });
+      };
+
+      // 先渲染第 0 帧预热 WebGL2 管线并标记就绪
+      window.renderAt(0).then(() => {
+        window.__cinemaReady = true;
+      });
+    })();
+  </script>
+</body>
+</html>

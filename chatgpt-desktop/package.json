@@ -1,0 +1,11 @@
+{
+  "name": "obsidian-prism-chatgpt",
+  "version": "1.0.0",
+  "description": "Obsidian Prism optical UI & motion suite ported for ChatGPT Desktop (Windows CDP runtime)",
+  "license": "GPL-3.0",
+  "type": "module",
+  "main": "src/daemon.mjs",
+  "scripts": {
+    "start": "node src/daemon.mjs"
+  }
+}

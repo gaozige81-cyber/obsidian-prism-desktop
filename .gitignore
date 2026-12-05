@@ -1,0 +1,21 @@
+# 用户个人状态、自定义隐藏壁纸、原壁纸路径备份与运行时日志
+desktop/state/
+desktop/userdata/
+chatgpt-desktop/state/
+
+# 编译产物与第三方大型运行时二进制（通过 GitHub Releases 分发）
+desktop/*.exe
+desktop/*.dll
+desktop/lib/*.dll
+dist/
+
+# 本地宣传片制作中间素材与成片（仅保留生成与剪辑脚本）
+promo/raw/
+promo/output/
+promo/cards/
+
+# 常见系统与临时文件
+*.log
+.DS_Store
+Thumbs.db
+desktop.ini

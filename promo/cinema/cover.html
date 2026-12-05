@@ -1,0 +1,208 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=1920, initial-scale=1.0" />
+  <title>Obsidian Prism Desktop · Cover</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body {
+      width: 1920px;
+      height: 1080px;
+      overflow: hidden;
+      background: #04050a;
+      color: #f8fafc;
+      font-family: "Microsoft YaHei UI", "Segoe UI", sans-serif;
+      -webkit-font-smoothing: antialiased;
+    }
+    #canvas-root {
+      position: relative;
+      width: 1920px;
+      height: 1080px;
+      overflow: hidden;
+      background:
+        radial-gradient(65% 75% at 22% 38%, rgba(56, 189, 248, 0.14), transparent 70%),
+        radial-gradient(60% 70% at 78% 60%, rgba(124, 92, 255, 0.18), transparent 70%),
+        #04050a;
+    }
+    .grid-bg {
+      position: absolute;
+      inset: 0;
+      background-image:
+        linear-gradient(to right, rgba(255, 255, 255, 0.035) 1px, transparent 1px),
+        linear-gradient(to bottom, rgba(255, 255, 255, 0.035) 1px, transparent 1px);
+      background-size: 64px 64px;
+      mask-image: radial-gradient(circle at 60% 50%, black 20%, transparent 90%);
+    }
+    .pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 8px 18px;
+      border-radius: 999px;
+      background: rgba(15, 23, 42, 0.78);
+      border: 1px solid rgba(255, 255, 255, 0.16);
+      font-size: 18px;
+      color: #e2e8f0;
+      backdrop-filter: blur(14px);
+    }
+    .title-zh {
+      font-size: 146px;
+      font-weight: 700;
+      line-height: 1.05;
+      letter-spacing: -0.02em;
+      background: linear-gradient(180deg, #ffffff 30%, #cbd5e1 100%);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      text-shadow: 0 12px 45px rgba(0, 0, 0, 0.5);
+    }
+    .title-en {
+      font-family: "Georgia", "Palatino Linotype", serif;
+      font-style: italic;
+      font-size: 148px;
+      font-weight: 400;
+      line-height: 1.02;
+      margin-top: -4px;
+      background: linear-gradient(105deg, #a5f3fc 5%, #c4b5fd 52%, #fb923c 95%);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      filter: drop-shadow(0 12px 35px rgba(124, 92, 255, 0.35));
+    }
+    .card {
+      position: absolute;
+      border-radius: 22px;
+      background: rgba(11, 15, 28, 0.88);
+      border: 1.5px solid rgba(255, 255, 255, 0.16);
+      box-shadow: 0 36px 96px rgba(0, 0, 0, 0.88), inset 0 1px 0 rgba(255, 255, 255, 0.22);
+      overflow: hidden;
+      backdrop-filter: blur(22px);
+    }
+  </style>
+</head>
+<body>
+  <div id="canvas-root">
+    <div class="grid-bg"></div>
+    <canvas id="cover-beam-cv" width="1920" height="1080" style="position:absolute;inset:0;pointer-events:none;"></canvas>
+
+    <!-- 左侧：Keynote 风格封面主排版（高度参考 BV1kay4z3EDR 封面美学） -->
+    <div style="position:absolute;left:96px;top:164px;z-index:10;width:780px;">
+      <div style="display:flex;gap:14px;margin-bottom:46px;">
+        <span class="pill"><span style="width:9px;height:9px;border-radius:99px;background:#34d399;box-shadow:0 0 10px #34d399;display:inline-block;"></span> 开源免费 · GPL-3.0</span>
+        <span class="pill">✦ Windows 11/10 + 浏览器</span>
+      </div>
+
+      <div style="display:flex;align-items:center;gap:16px;margin-bottom:26px;">
+        <svg width="46" height="46" viewBox="0 0 120 120">
+          <rect x="6" y="6" width="108" height="108" rx="26" fill="#0f172a" stroke="rgba(255,255,255,0.28)" stroke-width="2"/>
+          <polygon points="60,22 24,88 60,74" fill="#38bdf8"/>
+          <polygon points="60,22 96,88 60,74" fill="#f472b6"/>
+          <polygon points="24,88 96,88 60,74" fill="#ffffff" opacity="0.9"/>
+        </svg>
+        <div>
+          <div style="font-size:26px;font-weight:700;color:#ffffff;">Obsidian Prism Desktop</div>
+          <div style="font-size:17px;color:#94a3b8;">黑曜棱镜 · 全桌面全局版</div>
+        </div>
+      </div>
+
+      <div class="title-zh">重塑</div>
+      <div class="title-en">Windows</div>
+      <div style="margin-top:34px;font-size:32px;font-weight:300;color:rgba(226,232,240,0.88);letter-spacing:0.06em;">
+        桌面下置光带 · 智能穿透按键 · 一键运行
+      </div>
+    </div>
+
+    <!-- 右侧：3 张悬浮 3D 光学卡片（复刻参考封面右边构图） -->
+    <div style="position:absolute;right:-30px;top:0;bottom:0;width:1080px;perspective:1600px;z-index:5;">
+      <!-- 顶部横卡：桌面图标下置光带 + 300Hz 棱镜光条 -->
+      <div class="card" style="left:110px;top:98px;width:780px;height:218px;transform:rotateY(-8deg) rotateX(4deg);padding:24px 30px;border-color:rgba(165,243,252,0.45);">
+        <div style="font-size:20px;color:#cbd5e1;font-weight:600;margin-bottom:18px;">桌面图标下置光带 &amp; 300Hz 棱镜折射</div>
+        <div style="height:106px;border-radius:999px;background:linear-gradient(110deg,#081229,#1e293b 28%,#a5f3fc 44%,#ffffff 52%,#7c5cff 70%,#0f172a 96%);border:2px solid rgba(255,255,255,0.65);box-shadow:0 0 42px rgba(56,189,248,0.5), inset 0 0 24px rgba(255,255,255,0.35);"></div>
+      </div>
+
+      <!-- 左下竖卡：真实 GPU 物理液体能量瓶 -->
+      <div class="card" style="left:46px;top:376px;width:270px;height:560px;transform:rotateY(-6deg);padding:24px;border-color:rgba(56,189,248,0.35);display:flex;flex-direction:column;align-items:center;">
+        <div style="font-size:20px;color:#e2e8f0;font-weight:600;align-self:flex-start;margin-bottom:18px;">165Hz 内存液位</div>
+        <canvas id="cover-vial-cv" width="96" height="220" style="width:176px;height:404px;margin-top:8px;"></canvas>
+      </div>
+
+      <!-- 右下大卡：5 层像素宠叠叠乐 + 遇“保存更改”按钮半透穿透 -->
+      <div class="card" style="left:350px;top:376px;width:620px;height:520px;transform:rotateY(-8deg) rotateX(-2deg);padding:24px 30px;border-color:rgba(196,181,253,0.4);">
+        <div style="font-size:20px;color:#e2e8f0;font-weight:600;margin-bottom:10px;">5 只伙伴叠叠乐 · 智能避让按钮</div>
+        <canvas id="cover-pets-cv" width="560" height="295" style="width:560px;height:295px;display:block;"></canvas>
+        <div style="margin-top:6px;padding:18px 22px;border-radius:16px;background:rgba(15,23,42,0.92);border:1.5px solid rgba(245,158,11,0.55);display:flex;align-items:center;justify-content:space-between;">
+          <div>
+            <div style="font-size:22px;color:#f8fafc;font-weight:500;">为整个 Windows 注入黑曜棱镜光影</div>
+            <div style="margin-top:6px;font-size:15px;color:#94a3b8;">✦ 遇保存键自动半透点穿 · 按住 Alt 可抓</div>
+          </div>
+          <div style="width:44px;height:44px;border-radius:99px;background:#ffffff;color:#0f172a;display:flex;align-items:center;justify-content:center;font-weight:900;font-size:22px;">↑</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script src="../../desktop/vendor/vial-core.js"></script>
+  <script src="../../desktop/vendor/dual-mascot-rig.js"></script>
+  <script>
+    (function () {
+      // 绘制贯穿封面的微妙白光折射弧线
+      const bc = document.getElementById('cover-beam-cv').getContext('2d');
+      bc.globalCompositeOperation = 'screen';
+      const rays = ['rgba(56,189,248,0.48)', 'rgba(124,92,255,0.42)', 'rgba(245,158,11,0.34)'];
+      rays.forEach((col, i) => {
+        const g = bc.createLinearGradient(280, 560, 1750, 380 + i * 165);
+        g.addColorStop(0, col);
+        g.addColorStop(1, 'rgba(0,0,0,0)');
+        bc.strokeStyle = g;
+        bc.lineWidth = 2.0;
+        bc.beginPath();
+        bc.moveTo(280, 560);
+        bc.lineTo(1750, 380 + i * 165);
+        bc.stroke();
+      });
+
+      // 渲染真实 GPU 液位瓶
+      const vc = window.__agVialCore;
+      if (vc) {
+        const vial = vc.mountPhysicalWaterVial(document.getElementById('cover-vial-cv'), {
+          fill: 0.72,
+          maxTokens: 512000,
+          reduceMotion: false,
+          getState: () => ({ isDark: true, lightPreset: 'crystal', accentTone: 'cobalt', camp: 'gemini', fill: 0.72, maxTokens: 512000, hoveredSlice: -1, streaming: true, ratios: [0.15, 0.42, 0.16] }),
+        });
+        for (let k = 0; k < 25; k++) { vial.impulse(0.35); vial.step(0.03); }
+      }
+
+      // 渲染 5 只像素宠叠叠乐与彩带粒子
+      const art = window.__agPrismMascotArt;
+      const pcv = document.getElementById('cover-pets-cv').getContext('2d');
+      if (art && pcv) {
+        const tower = [
+          { kind: 'clawd', x: 248, y: 215, px: 5 },
+          { kind: 'dragon', x: 248, y: 158, px: 5 },
+          { kind: 'cat', x: 248, y: 102, px: 5 },
+          { kind: 'whale', x: 248, y: 48, px: 5 },
+          { mini: 'cowboy', x: 256, y: 6, px: 4 },
+        ];
+        for (const it of tower) {
+          pcv.save();
+          pcv.translate(it.x, it.y);
+          if (it.mini) art.drawMiniCrab(pcv, it.mini, 'walk0', 0, 0, it.px);
+          else art.drawMainActor(pcv, it.kind, 'idle', 4, 0, 0, it.px, {});
+          pcv.restore();
+        }
+        const dots = ['#22d3ee', '#a855f7', '#fbbf24', '#34d399', '#f472b6'];
+        for (let i = 0; i < 16; i++) {
+          const ang = (i / 16) * Math.PI * 2;
+          const r = 74 + (i % 3) * 28;
+          pcv.fillStyle = dots[i % dots.length];
+          pcv.fillRect(286 + Math.cos(ang) * r, 145 + Math.sin(ang) * r * 0.7, 6, 6);
+        }
+      }
+
+      requestAnimationFrame(() => requestAnimationFrame(() => {
+        window.__coverReady = true;
+      }));
+    })();
+  </script>
+</body>
+</html>
