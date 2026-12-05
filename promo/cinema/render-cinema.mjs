@@ -22,6 +22,7 @@ const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const REPO_ROOT = path.resolve(__dirname, '..', '..');
 const OUT_DIR = path.join(REPO_ROOT, 'promo', 'output');
 const MEDIA_DIR = path.join(REPO_ROOT, 'docs', 'media');
+const COVER_4X3_ONLY = process.argv.includes('--cover-4x3');
 
 const EDGE_PATH = [
   'C:\\Program Files (x86)\\Microsoft\\Edge\\Application\\msedge.exe',
@@ -145,7 +146,7 @@ async function run() {
   fs.mkdirSync(MEDIA_DIR, { recursive: true });
 
   const bgmPath = path.join(OUT_DIR, 'keynote-bgm.wav');
-  if (!fs.existsSync(bgmPath)) {
+  if (!COVER_4X3_ONLY && !fs.existsSync(bgmPath)) {
     throw new Error(`缺少配乐文件，请先运行 make-keynote-bgm.py: ${bgmPath}`);
   }
 
@@ -197,8 +198,43 @@ async function run() {
       mobile: false,
     });
 
-    // 1. 渲染高点击率发布会封面图 (1920x1080 PNG + JPEG)
-    console.log('[1/2] 正在渲染发布会封面图...');
+    // 1. 渲染 4:3 (1600x1200) B站/社区封面图（支持 --cover-4x3 极速单渲）
+    console.log('[1] 正在渲染 4:3 (1600x1200) Keynote 封面图...');
+    await cdp.send('Emulation.setDeviceMetricsOverride', {
+      width: 1600,
+      height: 1200,
+      deviceScaleFactor: 1,
+      mobile: false,
+    });
+    await cdp.send('Page.navigate', { url: `http://127.0.0.1:${httpPort}/promo/cinema/cover-4x3.html` });
+    await cdp.send('Page.bringToFront');
+    await evalUntilTrue(cdp, 'window.__coverReady');
+    const cover4x3Shot = await cdp.send('Page.captureScreenshot', { format: 'png' });
+    const cover4x3PngPath = path.join(OUT_DIR, 'cover-keynote-4x3.png');
+    fs.writeFileSync(cover4x3PngPath, Buffer.from(cover4x3Shot.data, 'base64'));
+    console.log(`COVER_4X3_PNG_OK: ${cover4x3PngPath}`);
+
+    const cover4x3JpgPath = path.join(MEDIA_DIR, 'cover-keynote-4x3.jpg');
+    await new Promise((res, rej) => {
+      const fp = spawn('ffmpeg', ['-y', '-i', cover4x3PngPath, '-q:v', '3', cover4x3JpgPath], { stdio: 'ignore' });
+      fp.on('exit', (code) => (code === 0 ? res() : rej(new Error(`FFmpeg 4:3 封面转换失败 ${code}`))));
+    });
+    console.log(`COVER_4X3_JPG_OK: ${cover4x3JpgPath}`);
+
+    if (COVER_4X3_ONLY) {
+      return;
+    }
+
+    // 切回 1920x1080 渲染 16:9 封面与成片
+    await cdp.send('Emulation.setDeviceMetricsOverride', {
+      width: 1920,
+      height: 1080,
+      deviceScaleFactor: 1,
+      mobile: false,
+    });
+
+    // 2. 渲染高点击率 16:9 发布会封面图 (1920x1080 PNG + JPEG)
+    console.log('[1/2] 正在渲染 16:9 (1920x1080) 发布会封面图...');
     await cdp.send('Page.navigate', { url: `http://127.0.0.1:${httpPort}/promo/cinema/cover.html` });
     await cdp.send('Page.bringToFront');
     await evalUntilTrue(cdp, 'window.__coverReady');

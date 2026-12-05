@@ -1,0 +1,244 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=1600, initial-scale=1.0" />
+  <title>Obsidian Prism Desktop · 4:3 Cover</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body {
+      width: 1600px;
+      height: 1200px;
+      overflow: hidden;
+      background: #04050a;
+      color: #f8fafc;
+      font-family: "Microsoft YaHei UI", "Segoe UI", sans-serif;
+      -webkit-font-smoothing: antialiased;
+    }
+    /* 1600×1200 (4:3) 主舞台背景与双色光晕 */
+    #canvas-root {
+      position: relative;
+      width: 1600px;
+      height: 1200px;
+      overflow: hidden;
+      background:
+        radial-gradient(62% 72% at 22% 40%, rgba(56, 189, 248, 0.15), transparent 72%),
+        radial-gradient(58% 68% at 78% 62%, rgba(124, 92, 255, 0.19), transparent 72%),
+        #04050a;
+    }
+    .grid-bg {
+      position: absolute;
+      inset: 0;
+      background-image:
+        linear-gradient(to right, rgba(255, 255, 255, 0.036) 1px, transparent 1px),
+        linear-gradient(to bottom, rgba(255, 255, 255, 0.036) 1px, transparent 1px);
+      background-size: 64px 64px;
+      mask-image: radial-gradient(circle at 58% 50%, black 22%, transparent 92%);
+    }
+    .pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 8px 17px;
+      border-radius: 999px;
+      background: rgba(15, 23, 42, 0.8);
+      border: 1px solid rgba(255, 255, 255, 0.16);
+      font-size: 17px;
+      color: #e2e8f0;
+      backdrop-filter: blur(14px);
+      white-space: nowrap;
+    }
+    .feature-chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 9px;
+      padding: 11px 18px;
+      border-radius: 14px;
+      background: rgba(15, 23, 42, 0.72);
+      border: 1px solid rgba(165, 243, 252, 0.24);
+      font-size: 18px;
+      color: #e2e8f0;
+      box-shadow: 0 12px 32px rgba(0, 0, 0, 0.45);
+    }
+    .title-zh {
+      font-size: 138px;
+      font-weight: 700;
+      line-height: 1.05;
+      letter-spacing: -0.02em;
+      background: linear-gradient(180deg, #ffffff 30%, #cbd5e1 100%);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      text-shadow: 0 12px 45px rgba(0, 0, 0, 0.5);
+    }
+    .title-en {
+      font-family: "Georgia", "Palatino Linotype", serif;
+      font-style: italic;
+      font-size: 136px;
+      font-weight: 400;
+      line-height: 1.02;
+      margin-top: -2px;
+      background: linear-gradient(105deg, #a5f3fc 5%, #c4b5fd 52%, #fb923c 95%);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      filter: drop-shadow(0 12px 35px rgba(124, 92, 255, 0.35));
+    }
+    .card {
+      position: absolute;
+      border-radius: 22px;
+      background: rgba(11, 15, 28, 0.88);
+      border: 1.5px solid rgba(255, 255, 255, 0.16);
+      box-shadow: 0 36px 96px rgba(0, 0, 0, 0.88), inset 0 1px 0 rgba(255, 255, 255, 0.22);
+      overflow: hidden;
+      backdrop-filter: blur(22px);
+    }
+  </style>
+</head>
+<body>
+  <div id="canvas-root">
+    <div class="grid-bg"></div>
+    <canvas id="cover-beam-cv" width="1600" height="1200" style="position:absolute;inset:0;pointer-events:none;"></canvas>
+
+    <!-- 左侧：4:3 黄金构图主标题与核心卖点胶囊 -->
+    <div style="position:absolute;left:72px;top:152px;z-index:10;width:660px;">
+      <div style="display:flex;gap:12px;margin-bottom:52px;flex-wrap:wrap;">
+        <span class="pill"><span style="width:9px;height:9px;border-radius:99px;background:#34d399;box-shadow:0 0 10px #34d399;display:inline-block;"></span> 开源免费 · GPL-3.0</span>
+        <span class="pill">✦ Windows · ChatGPT · 浏览器</span>
+      </div>
+
+      <div style="display:flex;align-items:center;gap:16px;margin-bottom:32px;">
+        <svg width="48" height="48" viewBox="0 0 120 120">
+          <rect x="6" y="6" width="108" height="108" rx="26" fill="#0f172a" stroke="rgba(255,255,255,0.28)" stroke-width="2"/>
+          <polygon points="60,22 24,88 60,74" fill="#38bdf8"/>
+          <polygon points="60,22 96,88 60,74" fill="#f472b6"/>
+          <polygon points="24,88 96,88 60,74" fill="#ffffff" opacity="0.9"/>
+        </svg>
+        <div>
+          <div style="font-size:26px;font-weight:700;color:#ffffff;">Obsidian Prism Desktop</div>
+          <div style="font-size:17px;color:#94a3b8;">黑曜棱镜 · 全桌面全局版</div>
+        </div>
+      </div>
+
+      <div class="title-zh">重塑</div>
+      <div class="title-en">Windows</div>
+      <div style="margin-top:34px;font-size:29px;font-weight:300;color:rgba(226,232,240,0.9);letter-spacing:0.04em;line-height:1.45;">
+        桌面下置光带 · 智能穿透按键 · 一键运行
+      </div>
+
+      <!-- 填补 4:3 纵向左下半区的高价值卖点标签 -->
+      <div style="margin-top:68px;display:flex;gap:14px;flex-wrap:wrap;">
+        <div class="feature-chip">
+          <span style="width:8px;height:8px;border-radius:99px;background:#22d3ee;box-shadow:0 0 10px #22d3ee;display:inline-block;"></span>
+          图标下置不挡文件
+        </div>
+        <div class="feature-chip">
+          <span style="width:8px;height:8px;border-radius:99px;background:#a855f7;box-shadow:0 0 10px #a855f7;display:inline-block;"></span>
+          遇按钮自动半透让位
+        </div>
+      </div>
+    </div>
+
+    <!-- 右侧：专为 4:3 重新平衡的三张 3D 悬浮光学卡片（无任何裁切或撞边） -->
+    <div style="position:absolute;right:26px;top:0;bottom:0;width:830px;perspective:1500px;z-index:5;">
+      <!-- 顶部横卡：桌面图标下置光带 & 300Hz 棱镜折射 -->
+      <div class="card" style="left:36px;top:108px;width:760px;height:224px;transform:rotateY(-8deg) rotateX(4deg);padding:24px 28px;border-color:rgba(165,243,252,0.45);">
+        <div style="font-size:20px;color:#cbd5e1;font-weight:600;margin-bottom:18px;">桌面图标下置光带 &amp; 300Hz 棱镜折射</div>
+        <div style="height:108px;border-radius:999px;background:linear-gradient(110deg,#081229,#1e293b 28%,#a5f3fc 44%,#ffffff 52%,#7c5cff 70%,#0f172a 96%);border:2px solid rgba(255,255,255,0.65);box-shadow:0 0 42px rgba(56,189,248,0.5), inset 0 0 24px rgba(255,255,255,0.35);"></div>
+      </div>
+
+      <!-- 左下竖卡：165Hz 真实 GPU 液体能量瓶 -->
+      <div class="card" style="left:22px;top:376px;width:256px;height:690px;transform:rotateY(-6deg);padding:24px 20px;border-color:rgba(56,189,248,0.38);display:flex;flex-direction:column;align-items:center;">
+        <div style="font-size:20px;color:#e2e8f0;font-weight:600;align-self:flex-start;margin-bottom:24px;">165Hz 内存液位</div>
+        <canvas id="cover-vial-cv" width="96" height="220" style="width:196px;height:480px;margin-top:24px;"></canvas>
+      </div>
+
+      <!-- 右下大卡：5 层像素宠叠叠乐 + 智能避让保存按钮 -->
+      <div class="card" style="left:304px;top:376px;width:496px;height:690px;transform:rotateY(-8deg) rotateX(-2deg);padding:24px 28px;border-color:rgba(196,181,253,0.42);display:flex;flex-direction:column;justify-content:space-between;">
+        <div>
+          <div style="font-size:20px;color:#e2e8f0;font-weight:600;margin-bottom:12px;">5 只伙伴叠叠乐 · 智能避让按钮</div>
+          <canvas id="cover-pets-cv" width="436" height="395" style="width:436px;height:395px;display:block;margin:0 auto;"></canvas>
+        </div>
+        <div style="padding:18px 20px;border-radius:16px;background:rgba(15,23,42,0.92);border:1.5px solid rgba(245,158,11,0.55);display:flex;align-items:center;justify-content:space-between;gap:12px;">
+          <div>
+            <div style="font-size:19px;color:#f8fafc;font-weight:600;">为整个 Windows 注入黑曜棱镜光影</div>
+            <div style="margin-top:6px;font-size:14px;color:#94a3b8;">✦ 遇保存键自动半透点穿 · 按住 Alt 可抓</div>
+          </div>
+          <div style="width:42px;height:42px;flex-shrink:0;border-radius:99px;background:#ffffff;color:#0f172a;display:flex;align-items:center;justify-content:center;font-weight:900;font-size:20px;">↑</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script src="../../desktop/vendor/vial-core.js"></script>
+  <script src="../../desktop/vendor/dual-mascot-rig.js"></script>
+  <script>
+    (function () {
+      // 1. 绘制贯穿 1600×1200 封面的微妙棱镜折射光束
+      const bc = document.getElementById('cover-beam-cv').getContext('2d');
+      bc.globalCompositeOperation = 'screen';
+      const rays = ['rgba(56,189,248,0.48)', 'rgba(124,92,255,0.42)', 'rgba(245,158,11,0.34)'];
+      rays.forEach((col, i) => {
+        const g = bc.createLinearGradient(240, 620, 1520, 410 + i * 190);
+        g.addColorStop(0, col);
+        g.addColorStop(1, 'rgba(0,0,0,0)');
+        bc.strokeStyle = g;
+        bc.lineWidth = 2.0;
+        bc.beginPath();
+        bc.moveTo(240, 620);
+        bc.lineTo(1520, 410 + i * 190);
+        bc.stroke();
+      });
+
+      // 2. 初始化真实 GPU 物理液位瓶并预先注入能量脉冲
+      const vc = window.__agVialCore;
+      if (vc) {
+        const vial = vc.mountPhysicalWaterVial(document.getElementById('cover-vial-cv'), {
+          fill: 0.72,
+          maxTokens: 512000,
+          reduceMotion: false,
+          getState: () => ({ isDark: true, lightPreset: 'crystal', accentTone: 'cobalt', camp: 'gemini', fill: 0.72, maxTokens: 512000, hoveredSlice: -1, streaming: true, ratios: [0.15, 0.42, 0.16] }),
+        });
+        for (let k = 0; k < 25; k++) { vial.impulse(0.35); vial.step(0.03); }
+      }
+
+      // 3. 在 436×395 舞台正中央绘制 5 层像素宠叠叠乐与彩带像素粒子
+      const art = window.__agPrismMascotArt;
+      const pcv = document.getElementById('cover-pets-cv').getContext('2d');
+      if (art && pcv) {
+        const cx = 178; // 主角色宽 ~80px (px=5)，居于 436 画布中心
+        const tower = [
+          { kind: 'clawd',  x: cx,      y: 292, px: 5 },
+          { kind: 'dragon', x: cx,      y: 224, px: 5 },
+          { kind: 'cat',    x: cx,      y: 156, px: 5 },
+          { kind: 'whale',  x: cx,      y: 88,  px: 5 },
+          { mini: 'cowboy', x: cx + 10, y: 34,  px: 4 },
+        ];
+        for (const it of tower) {
+          pcv.save();
+          pcv.translate(it.x, it.y);
+          if (it.mini) art.drawMiniCrab(pcv, it.mini, 'walk0', 0, 0, it.px);
+          else art.drawMainActor(pcv, it.kind, 'idle', 4, 0, 0, it.px, {});
+          pcv.restore();
+        }
+        const dots = ['#22d3ee', '#a855f7', '#fbbf24', '#34d399', '#f472b6'];
+        for (let i = 0; i < 18; i++) {
+          const ang = (i / 18) * Math.PI * 2;
+          const r = 82 + (i % 3) * 30;
+          pcv.fillStyle = dots[i % dots.length];
+          pcv.fillRect(218 + Math.cos(ang) * r, 200 + Math.sin(ang) * r * 0.85, 6, 6);
+        }
+      }
+
+      // 兼容无头环境 rAF 节流：附加 40ms 兜底确保迅速就绪
+      let settled = false;
+      const markReady = () => {
+        if (!settled) {
+          settled = true;
+          window.__coverReady = true;
+        }
+      };
+      requestAnimationFrame(() => requestAnimationFrame(markReady));
+      setTimeout(markReady, 40);
+    })();
+  </script>
+</body>
+</html>
