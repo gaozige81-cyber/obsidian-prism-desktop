@@ -48,6 +48,7 @@
     vialTip: 'op-chatgpt-vial-tip',
     ctxMenu: 'op-chatgpt-ctx-menu',
     telemetryBar: 'op-chatgpt-telemetry-bar',
+    telemetryCard: 'op-chatgpt-telemetry-card',
     effortSliderStyle: 'op-chatgpt-effort-style',
     fab: 'op-chatgpt-fab',
     drawer: 'op-chatgpt-drawer',
@@ -353,6 +354,8 @@
     convKey: '',
     maxTokens: 128000,
     barEl: null,
+    cardEl: null,
+    cardOpen: false,
     cardPinned: false,
     hoverTimer: 0,
     leaveTimer: 0,
@@ -1231,7 +1234,7 @@
       #${IDS.telemetryBar} .op-tel-chips {
         display: inline-flex !important;
         align-items: center !important;
-        gap: 2px !important;
+        gap: 0 !important;
         flex-shrink: 0 !important;
       }
       #${IDS.telemetryBar} .op-tel-chip {
@@ -1251,6 +1254,9 @@
         white-space: nowrap !important;
         transition: background .15s ease, color .15s ease !important;
       }
+      #${IDS.telemetryBar} .op-tel-chip + .op-tel-chip {
+        margin-left: 8px !important;
+      }
       #${IDS.telemetryBar} .op-tel-chip:hover,
       #${IDS.telemetryBar} .op-tel-chip[aria-expanded="true"] {
         background: ${pal.isDark ? 'rgba(255,255,255,0.07)' : 'rgba(15,23,42,0.06)'} !important;
@@ -1259,7 +1265,7 @@
       #${IDS.telemetryBar} .op-tel-chip + .op-tel-chip::before {
         content: "·";
         position: absolute;
-        left: -2px;
+        left: -5px;
         top: 50%;
         transform: translateY(-50%);
         opacity: 0.34;
@@ -1294,54 +1300,48 @@
         border-radius: 50%;
         background: ${pal.isDark ? '#141720' : '#f8fafc'};
       }
-      #${IDS.telemetryBar} .op-tel-card {
-        position: absolute !important;
-        right: 0 !important;
-        bottom: calc(100% + 10px) !important;
+      #${IDS.telemetryCard} {
+        position: fixed !important;
+        right: 18px;
+        bottom: 84px;
         width: min(304px, calc(100vw - 28px)) !important;
         padding: 12px 13px !important;
         border-radius: 12px !important;
         border: 1px solid ${pal.isDark ? 'rgba(255,255,255,0.16)' : 'rgba(15,23,42,0.14)'} !important;
         background: ${pal.isDark ? `rgba(${pal.panelRgb}, 0.96)` : 'rgba(255,255,255,0.96)'} !important;
         color: ${pal.isDark ? '#eef1f7' : '#0f172a'} !important;
-        box-shadow: 0 18px 42px rgba(0,0,0,0.42), 0 0 22px ${pal.glowA} !important;
+        font-family: Inter, system-ui, -apple-system, "Segoe UI", "Microsoft YaHei UI", sans-serif !important;
+        font-variant-numeric: tabular-nums !important;
+        box-shadow: 0 18px 42px rgba(0,0,0,0.48), 0 0 22px ${pal.glowA} !important;
         backdrop-filter: blur(22px) saturate(160%) !important;
         z-index: 2147483020 !important;
       }
-      #${IDS.telemetryBar} .op-tel-card[hidden] { display: none !important; }
-      #${IDS.telemetryBar} .op-tel-card::after {
-        content: "";
-        position: absolute;
-        left: 0;
-        right: 0;
-        top: 100%;
-        height: 12px;
-      }
-      #${IDS.telemetryBar} .op-tel-head {
+      #${IDS.telemetryCard}[hidden] { display: none !important; }
+      #${IDS.telemetryCard} .op-tel-head {
         display: flex; align-items: center; justify-content: space-between;
         font-size: 11px; font-weight: 600; opacity: 0.78; margin-bottom: 6px;
       }
-      #${IDS.telemetryBar} .op-tel-summary {
+      #${IDS.telemetryCard} .op-tel-summary {
         display: block; font-size: 13px; font-weight: 600; margin-bottom: 2px;
       }
-      #${IDS.telemetryBar} .op-tel-tokens {
+      #${IDS.telemetryCard} .op-tel-tokens {
         margin: 0 0 8px; font-size: 11px; opacity: 0.72;
       }
-      #${IDS.telemetryBar} .op-tel-track {
+      #${IDS.telemetryCard} .op-tel-track {
         height: 5px; border-radius: 999px; background: rgba(148,163,184,0.22); overflow: hidden; margin-bottom: 10px;
       }
-      #${IDS.telemetryBar} .op-tel-track > i {
+      #${IDS.telemetryCard} .op-tel-track > i {
         display: block; height: 100%; border-radius: 999px;
         background: linear-gradient(90deg, ${pal.accent}, ${pal.accent2});
       }
-      #${IDS.telemetryBar} .op-tel-dl {
+      #${IDS.telemetryCard} .op-tel-dl {
         display: grid; grid-template-columns: auto 1fr; gap: 4px 10px; margin: 6px 0 8px; font-size: 11px;
       }
-      #${IDS.telemetryBar} .op-tel-dl dt { opacity: 0.62; }
-      #${IDS.telemetryBar} .op-tel-dl dd { margin: 0; text-align: right; font-weight: 500; }
-      #${IDS.telemetryBar} .op-tel-dl dd[data-warn="1"] { color: #f59e0b; }
-      #${IDS.telemetryBar} .op-tel-dl dd[data-warn="2"] { color: #f87171; }
-      #${IDS.telemetryBar} .op-tel-foot {
+      #${IDS.telemetryCard} .op-tel-dl dt { opacity: 0.62; }
+      #${IDS.telemetryCard} .op-tel-dl dd { margin: 0; text-align: right; font-weight: 500; }
+      #${IDS.telemetryCard} .op-tel-dl dd[data-warn="1"] { color: #f59e0b; }
+      #${IDS.telemetryCard} .op-tel-dl dd[data-warn="2"] { color: #f87171; }
+      #${IDS.telemetryCard} .op-tel-foot {
         margin: 4px 0 0; font-size: 10px; opacity: 0.56;
       }
 
@@ -1392,6 +1392,9 @@
         z-index: 1 !important;
       }
       .op-effort-menu-lbl {
+        display: inline-flex !important;
+        align-items: center !important;
+        height: 100% !important;
         font-size: 11.5px !important;
         font-weight: 600 !important;
         color: ${pal.isDark ? '#e2e8f0' : '#0f172a'} !important;
@@ -2134,7 +2137,7 @@
       hasError: false,
       yieldMode: 'normal',
       leapOffsetY: 0,
-      popoverRightWidth: 0,
+      popoverRightWidth: telemetryState.cardOpen ? 316 : 0,
       leftReserveWidth: 0,
       rightReserveWidth: 0,
       miniPileEnabled: /minis$|\+m$/.test(spec),
@@ -2570,7 +2573,30 @@
   }
 
   /**
-   * 创建并更新输入框底部的实时遥测状态条与悬浮详情卡片
+   * 将遥测详情卡片精确定位在整个输入框发光边框正上方（避免遮挡发送按钮与被桌宠穿插）
+   */
+  function positionTelemetryCard() {
+    const card = telemetryState.cardEl || document.getElementById(IDS.telemetryCard);
+    if (!card || card.hidden) return;
+    const comp = findVisibleComposerSurface();
+    const vw = Math.max(360, G.innerWidth || 1280);
+    const vh = Math.max(320, G.innerHeight || 800);
+    if (comp) {
+      const r = comp.getBoundingClientRect();
+      const right = Math.max(12, Math.round(vw - r.right));
+      const bottom = Math.max(12, Math.round(vh - r.top + 10));
+      card.style.setProperty('right', `${right}px`, 'important');
+      card.style.setProperty('bottom', `${bottom}px`, 'important');
+      card.style.setProperty('left', 'auto', 'important');
+      card.style.setProperty('top', 'auto', 'important');
+    } else {
+      card.style.setProperty('right', '18px', 'important');
+      card.style.setProperty('bottom', '84px', 'important');
+    }
+  }
+
+  /**
+   * 创建并更新输入框底部的实时遥测状态条与顶层毛玻璃详情卡片
    */
   function syncTelemetryHud() {
     const existing = document.getElementById(IDS.telemetryBar);
@@ -2582,11 +2608,53 @@
     const comp = findVisibleComposerSurface();
     if (!comp) {
       if (existing) existing.style.display = 'none';
+      if (telemetryState.cardEl) telemetryState.cardEl.hidden = true;
       return;
     }
 
     const bodyContainer = comp.querySelector('[class*="ComposerLayoutBody-"]') || comp;
     let bar = existing;
+    let card = document.getElementById(IDS.telemetryCard);
+    if (!card) {
+      card = document.createElement('section');
+      card.id = IDS.telemetryCard;
+      card.setAttribute('data-ag-owned', '1');
+      card.hidden = true;
+      card.innerHTML = `
+        <div class="op-tel-head"><span>上下文窗口</span><span data-tel="plan">—</span></div>
+        <strong class="op-tel-summary" data-tel="summary">已用 0% · 剩余 100%</strong>
+        <p class="op-tel-tokens" data-tel="tokens">0 / 128K tok</p>
+        <div class="op-tel-track"><i data-tel="fill" style="width:2%"></i></div>
+        <dl class="op-tel-dl">
+          <dt>当前模型</dt><dd data-tel="d-model">—</dd>
+          <dt>5h 配额</dt><dd data-tel="d-five">—</dd>
+          <dt>周配额</dt><dd data-tel="d-week">—</dd>
+          <dt>吞吐速率</dt><dd data-tel="d-speed">—</dd>
+          <dt>本地对话</dt><dd data-tel="d-turns">—</dd>
+        </dl>
+        <p class="op-tel-foot">配额实时同步自 ChatGPT · 速率与上下文为本机估算</p>
+      `;
+      document.body.appendChild(card);
+    }
+    telemetryState.cardEl = card;
+
+    const setCardOpen = (open, pin = false) => {
+      clearTimeout(telemetryState.hoverTimer);
+      clearTimeout(telemetryState.leaveTimer);
+      const nextOpen = Boolean(open);
+      card.hidden = !nextOpen;
+      telemetryState.cardOpen = nextOpen;
+      if (!nextOpen) telemetryState.cardPinned = false;
+      else if (pin) telemetryState.cardPinned = true;
+      bar?.querySelectorAll('.op-tel-chip').forEach((c) => c.setAttribute('aria-expanded', nextOpen ? 'true' : 'false'));
+      try { mascotHandle?.setState?.(buildMascotState()); } catch {}
+      if (nextOpen) {
+        // 展开瞬间立即同步全部明细数值并按当前输入框上沿精确定位
+        positionTelemetryCard();
+        syncTelemetryHud();
+      }
+    };
+
     if (!bar) {
       bar = document.createElement('div');
       bar.id = IDS.telemetryBar;
@@ -2604,20 +2672,6 @@
           <button type="button" class="op-tel-chip" data-card="speed" aria-expanded="false"><strong data-tel="tps">—</strong><span class="op-tel-dim">tok/s</span></button>
           <button type="button" class="op-tel-chip" data-card="context" aria-expanded="false"><span class="op-tel-ring" data-tel="ring"></span><strong data-tel="ctx">0%</strong></button>
         </div>
-        <section class="op-tel-card" hidden>
-          <div class="op-tel-head"><span>上下文窗口</span><span data-tel="plan">—</span></div>
-          <strong class="op-tel-summary" data-tel="summary">已用 0% · 剩余 100%</strong>
-          <p class="op-tel-tokens" data-tel="tokens">0 / 128K tok</p>
-          <div class="op-tel-track"><i data-tel="fill" style="width:2%"></i></div>
-          <dl class="op-tel-dl">
-            <dt>当前模型</dt><dd data-tel="d-model">—</dd>
-            <dt>5h 配额</dt><dd data-tel="d-five">—</dd>
-            <dt>周配额</dt><dd data-tel="d-week">—</dd>
-            <dt>吞吐速率</dt><dd data-tel="d-speed">—</dd>
-            <dt>本地对话</dt><dd data-tel="d-turns">—</dd>
-          </dl>
-          <p class="op-tel-foot">配额实时同步自 ChatGPT · 速率与上下文为本机估算</p>
-        </section>
       `;
 
       const modelBtn = bar.querySelector('.op-tel-model-btn');
@@ -2630,21 +2684,6 @@
           nativeBtn.click();
         }
       });
-
-      const card = bar.querySelector('.op-tel-card');
-      const setCardOpen = (open, pin = false) => {
-        if (!card) return;
-        clearTimeout(telemetryState.hoverTimer);
-        clearTimeout(telemetryState.leaveTimer);
-        card.hidden = !open;
-        if (!open) telemetryState.cardPinned = false;
-        else if (pin) telemetryState.cardPinned = true;
-        bar.querySelectorAll('.op-tel-chip').forEach((c) => c.setAttribute('aria-expanded', open ? 'true' : 'false'));
-        if (open) {
-          // 展开瞬间立即同步全部明细数值，避免首帧闪烁占位符
-          syncTelemetryHud();
-        }
-      };
 
       bar.querySelectorAll('.op-tel-chip').forEach((chip) => {
         chip.addEventListener('click', (e) => {
@@ -2662,25 +2701,26 @@
         chip.addEventListener('pointerleave', () => {
           if (telemetryState.cardPinned) return;
           clearTimeout(telemetryState.hoverTimer);
-          telemetryState.leaveTimer = setTimeout(() => setCardOpen(false, false), 220);
+          telemetryState.leaveTimer = setTimeout(() => setCardOpen(false, false), 320);
         });
       });
 
-      card?.addEventListener('pointerenter', () => clearTimeout(telemetryState.leaveTimer));
-      card?.addEventListener('pointerleave', () => {
+      card.addEventListener('pointerenter', () => clearTimeout(telemetryState.leaveTimer));
+      card.addEventListener('pointerleave', () => {
         if (telemetryState.cardPinned) return;
-        telemetryState.leaveTimer = setTimeout(() => setCardOpen(false, false), 200);
+        telemetryState.leaveTimer = setTimeout(() => setCardOpen(false, false), 260);
       });
 
       if (!telemetryState.docClickBound) {
         telemetryState.docClickHandler = (ev) => {
-          if (!telemetryState.barEl || !telemetryState.barEl.contains(ev.target)) {
-            const cd = telemetryState.barEl?.querySelector('.op-tel-card');
-            if (cd && !cd.hidden) {
-              cd.hidden = true;
-              telemetryState.cardPinned = false;
-              telemetryState.barEl.querySelectorAll('.op-tel-chip').forEach((c) => c.setAttribute('aria-expanded', 'false'));
-            }
+          const hitBar = telemetryState.barEl?.contains?.(ev.target);
+          const hitCard = telemetryState.cardEl?.contains?.(ev.target);
+          if (!hitBar && !hitCard && telemetryState.cardEl && !telemetryState.cardEl.hidden) {
+            telemetryState.cardEl.hidden = true;
+            telemetryState.cardOpen = false;
+            telemetryState.cardPinned = false;
+            telemetryState.barEl?.querySelectorAll('.op-tel-chip')?.forEach((c) => c.setAttribute('aria-expanded', 'false'));
+            try { mascotHandle?.setState?.(buildMascotState()); } catch {}
           }
         };
         document.addEventListener('pointerdown', telemetryState.docClickHandler, true);
@@ -2701,6 +2741,7 @@
     const rt = readChatGptRuntimeData();
     const metrics = computeConversationContextMetrics();
     const q = (sel) => bar.querySelector(sel);
+    const qc = (sel) => card.querySelector(sel);
 
     const mText = rt.effortLabel ? `${rt.modelLabel} · ${rt.effortLabel}` : rt.modelLabel;
     const mTxtEl = q('.op-tel-model-txt');
@@ -2710,7 +2751,7 @@
     const setQuota = (chipSel, valSel, detailSel, qObj) => {
       const chip = q(chipSel);
       const valEl = q(valSel);
-      const detEl = q(detailSel);
+      const detEl = qc(detailSel);
       if (!qObj) {
         if (chip) chip.hidden = true;
         if (detEl) detEl.textContent = '—';
@@ -2742,24 +2783,25 @@
     const ringEl = q('[data-tel="ring"]');
     ringEl?.style?.setProperty('--op-used-angle', `${Math.max(12, Math.round((pct / 100) * 360))}deg`);
 
-    if (!q('.op-tel-card')?.hidden) {
-      const planEl = q('[data-tel="plan"]');
+    if (!card.hidden) {
+      positionTelemetryCard();
+      const planEl = qc('[data-tel="plan"]');
       if (planEl) planEl.textContent = rt.planType || 'ChatGPT';
-      const sumEl = q('[data-tel="summary"]');
+      const sumEl = qc('[data-tel="summary"]');
       if (sumEl) sumEl.textContent = `已用 ${pct}% · 剩余 ${Math.max(0, 100 - pct)}%`;
-      const tokEl = q('[data-tel="tokens"]');
+      const tokEl = qc('[data-tel="tokens"]');
       if (tokEl) tokEl.textContent = `${formatTokCompact(metrics.tokens)} / ${formatTokCompact(metrics.maxTokens)} tok`;
-      const fillEl = q('[data-tel="fill"]');
+      const fillEl = qc('[data-tel="fill"]');
       if (fillEl) fillEl.style.width = `${Math.max(2, pct)}%`;
-      const dMod = q('[data-tel="d-model"]');
+      const dMod = qc('[data-tel="d-model"]');
       if (dMod) dMod.textContent = mText;
-      const dSpd = q('[data-tel="d-speed"]');
+      const dSpd = qc('[data-tel="d-speed"]');
       if (dSpd) {
         const sPart = activeTps > 0 ? `${activeTps.toFixed(1)} tok/s` : '待采样';
         const ttftPart = telemetryState.ttftSeconds > 0 ? ` · TTFT ${telemetryState.ttftSeconds.toFixed(2)}s` : '';
         dSpd.textContent = sPart + ttftPart;
       }
-      const dTrn = q('[data-tel="d-turns"]');
+      const dTrn = qc('[data-tel="d-turns"]');
       if (dTrn) dTrn.textContent = `${metrics.turns} 条消息 · 约 ${formatTokCompact(metrics.tokens)} tok`;
     }
   }
@@ -2788,7 +2830,11 @@
       telemetryState.docClickHandler = null;
     }
     try { document.getElementById(IDS.telemetryBar)?.remove?.(); } catch {}
+    try { document.getElementById(IDS.telemetryCard)?.remove?.(); } catch {}
     telemetryState.barEl = null;
+    telemetryState.cardEl = null;
+    telemetryState.cardOpen = false;
+    telemetryState.cardPinned = false;
   }
 
   /**
