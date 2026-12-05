@@ -789,7 +789,10 @@
 
     const glassA = Math.min(0.94, Math.max(0.22, (Number(cfg.glassOpacity) || 62) / 100));
     const glassPanelA = Math.min(0.95, glassA + 0.08);
+    // 浮层菜单、模型切换面板与二级对话框专用毛玻璃透明度，避免高浓度下变回实底黑灰
+    const menuGlassA = Math.min(0.80, Math.max(0.46, glassA * 0.84));
     const glassBlur = Math.min(36, Math.max(0, Number(cfg.glassBlur) || 18));
+    const menuBlur = Math.min(38, glassBlur + 6);
     const bgFrostBlur = Math.min(24, Math.max(0, Number(cfg.bgFrostBlur ?? 4)));
     const wpOpacity = Math.min(1, Math.max(0, (Number(cfg.wallpaperOpacity) || 48) / 100));
     const wpBlur = Math.min(24, Math.max(0, Number(cfg.wallpaperBlur) || 0));
@@ -910,7 +913,9 @@
         --op-accent-3: ${pal.accent3};
         --op-glass-bg: rgba(${pal.surfaceRgb}, ${glassA.toFixed(2)});
         --op-glass-panel: rgba(${pal.panelRgb}, ${glassPanelA.toFixed(2)});
+        --op-glass-menu: rgba(${pal.panelRgb}, ${menuGlassA.toFixed(2)});
         --op-glass-blur: ${glassBlur}px;
+        --op-glass-menu-blur: ${menuBlur}px;
         --op-bg-frost: ${bgFrostBlur}px;
         --color-background-surface: transparent !important;
         --color-background-surface-under: transparent !important;
@@ -1002,15 +1007,68 @@
       [data-user-message-bubble],
       [data-codex-approval-surface],
       [data-local-conversation-final-assistant],
-      pre,
-      [role="dialog"]:not(#${IDS.drawer}),
-      [role="menu"] {
+      pre {
         background: var(--op-glass-panel) !important;
         backdrop-filter: blur(var(--op-glass-blur)) saturate(155%) !important;
         -webkit-backdrop-filter: blur(var(--op-glass-blur)) saturate(155%) !important;
         border: 1px solid ${borderCol} !important;
         box-shadow: 0 10px 30px rgba(0, 0, 0, ${pal.isDark ? '0.34' : '0.11'}), inset 0 1px 0 rgba(255, 255, 255, ${pal.isDark ? '0.08' : '0.45'}) !important;
         transition: border-color .18s ease, box-shadow .22s ease, background-color .18s ease !important;
+      }
+      /* 二级对话框与模型切换菜单采用高通透主题毛玻璃（绝不改动 position/transform，防止弹窗错位） */
+      [role="dialog"]:not(#${IDS.drawer}),
+      [role="alertdialog"],
+      [role="menu"],
+      [data-radix-menu-content],
+      [role="listbox"] {
+        background: linear-gradient(180deg, rgba(255, 255, 255, ${pal.isDark ? '0.06' : '0.42'}), transparent 42%), var(--op-glass-menu) !important;
+        background-color: var(--op-glass-menu) !important;
+        backdrop-filter: blur(var(--op-glass-menu-blur)) saturate(175%) !important;
+        -webkit-backdrop-filter: blur(var(--op-glass-menu-blur)) saturate(175%) !important;
+        border: 1px solid ${pal.isDark ? 'rgba(255, 255, 255, 0.14)' : 'rgba(15, 23, 42, 0.14)'} !important;
+        box-shadow: 0 18px 46px rgba(0, 0, 0, ${pal.isDark ? '0.46' : '0.14'}), 0 0 24px ${pal.glowA}, inset 0 1px 0 rgba(255, 255, 255, ${pal.isDark ? '0.11' : '0.62'}) !important;
+      }
+      /* 原生模型/推理等级切换按钮：保留原位置，仅做主题毛玻璃胶囊色彩适配 */
+      button[data-selected-reasoning-effort] {
+        background: ${pal.isDark ? `rgba(${pal.panelRgb}, 0.42)` : 'rgba(255, 255, 255, 0.56)'} !important;
+        border: 1px solid ${pal.isDark ? 'rgba(255, 255, 255, 0.10)' : 'rgba(15, 23, 42, 0.10)'} !important;
+        backdrop-filter: blur(10px) saturate(145%) !important;
+        -webkit-backdrop-filter: blur(10px) saturate(145%) !important;
+        transition: background .16s ease, border-color .16s ease, box-shadow .16s ease !important;
+      }
+      button[data-selected-reasoning-effort]::before {
+        background: transparent !important;
+        opacity: 0 !important;
+      }
+      button[data-selected-reasoning-effort]:hover,
+      button[data-selected-reasoning-effort][aria-expanded="true"],
+      button[data-selected-reasoning-effort][data-state="open"] {
+        background: linear-gradient(135deg, ${pal.isDark ? `rgba(${pal.panelRgb}, 0.68)` : 'rgba(255, 255, 255, 0.78)'}, ${pal.accent}28) !important;
+        border-color: ${pal.accent}88 !important;
+        box-shadow: 0 0 14px ${pal.glowA}, inset 0 1px 0 rgba(255, 255, 255, ${pal.isDark ? '0.14' : '0.6'}) !important;
+      }
+      /* 模型切换二级选项列表与操作项：主题毛玻璃悬停与选中高亮 */
+      [role="menu"] [role="menuitem"],
+      [role="menu"] [role="menuitemradio"],
+      [role="menu"] [class*="itemInteractive-"],
+      [role="menu"] [class*="ViewToggle-"],
+      [role="menu"] [class*="ResetToDefault-"] {
+        border-radius: 10px !important;
+        transition: background .14s ease, box-shadow .14s ease, color .14s ease !important;
+      }
+      [role="menu"] [role="menuitem"]:not([class*="SliderKeyboardControl-"]):hover,
+      [role="menu"] [role="menuitem"]:not([class*="SliderKeyboardControl-"])[data-highlighted],
+      [role="menu"] [role="menuitemradio"]:hover,
+      [role="menu"] [role="menuitemradio"][data-highlighted],
+      [role="menu"] [class*="ViewToggle-"]:hover,
+      [role="menu"] [class*="ResetToDefault-"]:hover {
+        background: linear-gradient(135deg, ${pal.accent}2c, ${pal.accent2}1d) !important;
+        box-shadow: inset 0 0 0 1px ${pal.accent}4a !important;
+      }
+      [role="menu"] [role="menuitemradio"][aria-checked="true"],
+      [role="menu"] [role="menuitemradio"][data-state="checked"] {
+        background: linear-gradient(135deg, ${pal.accent}3c, ${pal.accent2}26) !important;
+        box-shadow: inset 0 0 0 1px ${pal.accent}80, 0 4px 14px ${pal.glowA} !important;
       }
       /* 彻底消除输入框内部按钮行的实体灰色横条，保持真毛玻璃透亮 */
       [class*="ComposerSurface"],
@@ -1024,8 +1082,9 @@
         background: transparent !important;
         background-color: transparent !important;
       }
-      /* 适配 ChatGPT Work 右侧「输出 / 来源」等次级浮层面板，清除实底灰卡 */
-      .bg-surface-elevated-secondary:not(#${IDS.drawer}):not(#${IDS.telemetryCard}):not(#${IDS.ctxMenu}) {
+      /* 适配 ChatGPT Work 右侧「输出 / 来源」浮层与输入框下方「选择项目 / 文件 / 插件」实底灰条 */
+      .bg-surface-elevated-secondary:not(#${IDS.drawer}):not(#${IDS.telemetryCard}):not(#${IDS.ctxMenu}),
+      .bg-background-compose:not(#${IDS.drawer}):not(#${IDS.telemetryCard}):not(#${IDS.ctxMenu}) {
         background: var(--op-glass-panel) !important;
         background-color: var(--op-glass-panel) !important;
         backdrop-filter: blur(var(--op-glass-blur)) saturate(145%) !important;
@@ -1046,7 +1105,8 @@
       }
 
       /* prism-rim-canvas 300Hz 鼠标靠近闪光挂载容器 */
-      [data-ag-cs-prism-box="1"] { position: relative !important; }
+      /* 仅对原本为 static 定位的元素补充 relative，绝不覆盖 fixed/absolute/sticky 弹窗定位 */
+      [data-ag-cs-prism-box="1"][data-ag-cs-prism-rel="1"] { position: relative !important; }
       [data-ag-cs-prism-box="1"] > .ag-cs-prism-rim-cv {
         position: absolute !important;
         inset: 0 !important;
@@ -1207,7 +1267,7 @@
         position: relative !important;
         display: flex !important;
         align-items: center !important;
-        justify-content: space-between !important;
+        justify-content: flex-end !important;
         gap: 8px !important;
         height: 24px !important;
         margin: 2px 12px 6px !important;
@@ -1219,37 +1279,6 @@
         color: ${pal.isDark ? 'rgba(218, 226, 240, 0.84)' : 'rgba(30, 41, 59, 0.86)'} !important;
         user-select: none !important;
         z-index: 25 !important;
-      }
-      #${IDS.telemetryBar} .op-tel-left {
-        display: inline-flex !important;
-        align-items: center !important;
-        gap: 6px !important;
-        min-width: 0 !important;
-        flex-shrink: 1 !important;
-      }
-      #${IDS.telemetryBar} .op-tel-model-btn {
-        display: inline-flex !important;
-        align-items: center !important;
-        gap: 5px !important;
-        height: 21px !important;
-        padding: 0 7px !important;
-        border-radius: 999px !important;
-        border: 1px solid ${pal.isDark ? 'rgba(255,255,255,0.10)' : 'rgba(15,23,42,0.10)'} !important;
-        background: ${pal.isDark ? 'rgba(255,255,255,0.045)' : 'rgba(15,23,42,0.045)'} !important;
-        color: ${pal.isDark ? '#e2e8f0' : '#0f172a'} !important;
-        font: inherit !important;
-        font-size: 11px !important;
-        font-weight: 500 !important;
-        cursor: pointer !important;
-        white-space: nowrap !important;
-        max-width: 240px !important;
-        overflow: hidden !important;
-        text-overflow: ellipsis !important;
-        transition: background .15s ease, border-color .15s ease !important;
-      }
-      #${IDS.telemetryBar} .op-tel-model-btn:hover {
-        background: ${pal.isDark ? 'rgba(255,255,255,0.095)' : 'rgba(15,23,42,0.08)'} !important;
-        border-color: ${pal.accent}88 !important;
       }
       #${IDS.telemetryBar} .op-tel-chips {
         display: inline-flex !important;
@@ -1377,7 +1406,7 @@
       [data-model-picker-power-slider].op-effort-skinned [class*="Track-"] {
         position: relative !important;
         overflow: hidden !important;
-        height: 28px !important;
+        height: 26px !important;
         border-radius: 999px !important;
         background: rgba(15, 18, 28, 0.90) !important;
         box-shadow: inset 0 1px 3px rgba(0,0,0,0.45) !important;
@@ -1395,8 +1424,8 @@
         z-index: 3 !important;
       }
       [data-model-picker-power-slider].op-effort-skinned [class*="Thumb-"] {
-        width: 24px !important;
-        height: 24px !important;
+        width: 22px !important;
+        height: 22px !important;
         border-radius: 50% !important;
         background: radial-gradient(circle at 35% 30%, #4b5563, #1e2433 72%) !important;
         border: 1px solid rgba(255,255,255,0.34) !important;
@@ -1410,19 +1439,6 @@
         border-radius: 999px !important;
         pointer-events: none !important;
         z-index: 1 !important;
-      }
-      .op-effort-menu-lbl {
-        display: inline-flex !important;
-        align-items: center !important;
-        height: 100% !important;
-        font-size: 11.5px !important;
-        font-weight: 600 !important;
-        color: ${pal.isDark ? '#e2e8f0' : '#0f172a'} !important;
-        opacity: 0.88 !important;
-        margin-right: auto !important;
-        padding-left: 6px !important;
-        pointer-events: none !important;
-        white-space: nowrap !important;
       }
 
       ${controlUiCss}
@@ -2037,6 +2053,7 @@
     if (!cfg.enabled || !cfg.hoverFlashEnabled || cfg.motionLevel === 'off' || cfg.motionLevel === 'subtle') {
       document.querySelectorAll('[data-ag-cs-prism-box="1"]').forEach((el) => {
         el.removeAttribute('data-ag-cs-prism-box');
+        el.removeAttribute('data-ag-cs-prism-rel');
         el.removeAttribute('data-ag-cs-prism-mirror');
         el.classList.remove('surface-composer-card');
       });
@@ -2046,6 +2063,12 @@
     const mark = (el, mirror = false, composer = false) => {
       if (!el || !el.isConnected) return;
       if (el.getAttribute('data-ag-cs-prism-box') !== '1') el.setAttribute('data-ag-cs-prism-box', '1');
+      // 仅对 static 元素标记 relative，绝不覆盖 fixed/absolute/sticky 等浮层定位
+      try {
+        const pos = getComputedStyle(el).position;
+        if (pos === 'static') el.setAttribute('data-ag-cs-prism-rel', '1');
+        else el.removeAttribute('data-ag-cs-prism-rel');
+      } catch {}
       if (mirror) {
         if (el.getAttribute('data-ag-cs-prism-mirror') !== '1') el.setAttribute('data-ag-cs-prism-mirror', '1');
       } else if (el.hasAttribute('data-ag-cs-prism-mirror')) {
@@ -2060,7 +2083,7 @@
     document.querySelectorAll('[data-user-message-bubble], [data-local-conversation-final-assistant]').forEach((el) => {
       if (isVisibleRectEl(el, 40, 20)) mark(el, false, false);
     });
-    document.querySelectorAll('[data-codex-approval-surface], pre, [role="dialog"]:not(#op-chatgpt-drawer)').forEach((el) => {
+    document.querySelectorAll('[data-codex-approval-surface], pre').forEach((el) => {
       if (isVisibleRectEl(el, 60, 24)) mark(el, true, false);
     });
 
@@ -2716,12 +2739,6 @@
       bar.id = IDS.telemetryBar;
       bar.setAttribute('data-ag-owned', '1');
       bar.innerHTML = `
-        <div class="op-tel-left">
-          <button type="button" class="op-tel-model-btn" title="点击打开模型与推理等级切换">
-            <svg width="12" height="12" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M12 1.5Q13 11 22.5 12Q13 13 12 22.5Q11 13 1.5 12Q11 11 12 1.5Z" fill="currentColor"/></svg>
-            <span class="op-tel-model-txt">ChatGPT</span>
-          </button>
-        </div>
         <div class="op-tel-chips">
           <button type="button" class="op-tel-chip" data-card="five" aria-expanded="false" hidden><span class="op-tel-dim">5h</span><strong data-tel="five">—</strong></button>
           <button type="button" class="op-tel-chip" data-card="week" aria-expanded="false" hidden><span class="op-tel-dim">周</span><strong data-tel="week">—</strong></button>
@@ -2729,33 +2746,6 @@
           <button type="button" class="op-tel-chip" data-card="context" aria-expanded="false"><span class="op-tel-ring" data-tel="ring"></span><strong data-tel="ctx">0%</strong></button>
         </div>
       `;
-
-      const modelBtn = bar.querySelector('.op-tel-model-btn');
-      modelBtn?.addEventListener('click', (e) => {
-        e.preventDefault();
-        e.stopPropagation();
-        const nativeBtn = findVisibleEffortButton();
-        if (nativeBtn) {
-          const r = nativeBtn.getBoundingClientRect();
-          const cx = Math.round(r.left + r.width * 0.5);
-          const cy = Math.round(r.top + r.height * 0.5);
-          const evBase = { bubbles: true, cancelable: true, view: G, button: 0, clientX: cx, clientY: cy };
-          nativeBtn.dispatchEvent(new PointerEvent('pointerdown', { ...evBase, buttons: 1, pointerId: 1, isPrimary: true, pointerType: 'mouse' }));
-          nativeBtn.dispatchEvent(new MouseEvent('mousedown', { ...evBase, buttons: 1 }));
-          nativeBtn.dispatchEvent(new PointerEvent('pointerup', { ...evBase, buttons: 0, pointerId: 1, isPrimary: true, pointerType: 'mouse' }));
-          nativeBtn.dispatchEvent(new MouseEvent('mouseup', { ...evBase, buttons: 0 }));
-          nativeBtn.click();
-          setTimeout(() => {
-            if (destroyed) return;
-            const opened = nativeBtn.getAttribute('aria-expanded') === 'true' || document.querySelector('[role="menu"][data-state="open"]');
-            if (!opened) {
-              document.dispatchEvent(new KeyboardEvent('keydown', { key: 'M', code: 'KeyM', ctrlKey: true, shiftKey: true, bubbles: true, cancelable: true }));
-              document.dispatchEvent(new KeyboardEvent('keyup', { key: 'M', code: 'KeyM', ctrlKey: true, shiftKey: true, bubbles: true, cancelable: true }));
-            }
-            syncEffortSliderInMenu();
-          }, 60);
-        }
-      });
 
       bar.querySelectorAll('.op-tel-chip').forEach((chip) => {
         chip.addEventListener('click', (e) => {
@@ -2816,8 +2806,6 @@
     const qc = (sel) => card.querySelector(sel);
 
     const mText = rt.effortLabel ? `${rt.modelLabel} · ${rt.effortLabel}` : rt.modelLabel;
-    const mTxtEl = q('.op-tel-model-txt');
-    if (mTxtEl && mTxtEl.textContent !== mText) mTxtEl.textContent = mText;
 
     const warnAttr = (rem) => (rem <= 15 ? '2' : rem <= 35 ? '1' : '');
     const setQuota = (chipSel, valSel, detailSel, qObj) => {
@@ -2928,7 +2916,6 @@
     if (effortSliderState.sliderWrap) {
       try {
         effortSliderState.sliderWrap.classList.remove('op-effort-skinned');
-        effortSliderState.sliderWrap.closest?.('[role="menu"]')?.querySelectorAll?.('.op-effort-menu-lbl')?.forEach((el) => el.remove());
       } catch {}
     }
     try { effortSliderState.canvasEl?.remove?.(); } catch {}
@@ -2957,16 +2944,6 @@
     const track = sliderWrap.querySelector('[class*="Track-"]');
     const roleSlider = sliderWrap.querySelector('[role="slider"]');
     if (!track || !roleSlider) return;
-
-    // 菜单左侧补充「推理等级」标题提示（保留原版右侧切模型按钮完整可点）
-    const viewControls = sliderWrap.closest('[class*="ViewPanel-"]')?.querySelector('[class*="ViewControls-"][data-effort-header="true"]');
-    if (viewControls && !viewControls.querySelector('.op-effort-menu-lbl')) {
-      const lbl = document.createElement('span');
-      lbl.className = 'op-effort-menu-lbl';
-      lbl.setAttribute('data-ag-owned', '1');
-      lbl.textContent = '推理等级';
-      viewControls.prepend(lbl);
-    }
 
     if (effortSliderState.trackEl === track && effortSliderState.inst && effortSliderState.canvasEl?.isConnected) {
       return;
@@ -3187,7 +3164,7 @@
     // 用户点击模型/推理切换按钮后多阶段快速探测，确保菜单动画一帧内即刻挂载水晶滑块
     const onEffortTriggerKick = (e) => {
       if (!cfg.enabled || !cfg.effortSliderEnabled) return;
-      if (e.target?.closest?.('button[data-selected-reasoning-effort], .op-tel-model-btn, [data-model-picker-view-toggle]')) {
+      if (e.target?.closest?.('button[data-selected-reasoning-effort], [data-model-picker-view-toggle]')) {
         queueMicrotask(() => { if (!destroyed) syncEffortSliderInMenu(); });
         for (const ms of [25, 80, 160, 320]) {
           setTimeout(() => { if (!destroyed) syncEffortSliderInMenu(); }, ms);
@@ -3919,6 +3896,7 @@
     }
     document.querySelectorAll('[data-ag-cs-prism-box="1"]').forEach((el) => {
       el.removeAttribute('data-ag-cs-prism-box');
+      el.removeAttribute('data-ag-cs-prism-rel');
       el.removeAttribute('data-ag-cs-prism-mirror');
       el.classList.remove('surface-composer-card');
     });
